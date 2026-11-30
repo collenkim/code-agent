@@ -5,3 +5,4 @@ dist-bin/
 .idea/
 
 .code-agent/
+build/commit-convention-tests/

@@ -50,3 +50,9 @@ Node 24.19.0 이상 24.x (`>=24.19.0 <25`)가 필요하다. 전체 테스트는 
 - 실험 중 `code-agent update`(소스 업데이트)를 실행하지 않는다. 이 명령은 터미널에서 미리보기를 확인하면(`update` 입력) 이 저장소의 upstream 을 fetch 하고 사용자 홈의 릴리스 저장소(`~/.code-agent/releases`)에 `npm ci`·build 해 등록한 뒤 그 프로젝트에 적용한다. 버전 적용 실험은 임시 폴더의 릴리스 저장소(`CODE_AGENT_RELEASE_HOME`)와 `update --apply-release`로 하고(`runtimeRelease.test.ts`의 방식), 템플릿 적용 확인은 `update --templates-only`로 한다.
 - 다른 작업이 테스트를 돌리는 동안 `npm run build`를 다시 실행하면 `dist`가 경합한다.
 - Windows 에서 `codex exec -c projects={…}`로 임시 프로젝트를 신뢰할 때 키는 Windows 경로(`C:\…`)로 쓴다. 슬래시 경로는 신뢰로 인정되지 않아 프로젝트 hook 이 알림 없이 돌지 않는다.
+
+## 커밋 메시지와 기존 변경 보존
+
+커밋 메시지는 [doc/commit-convention.md](doc/commit-convention.md)와 .gitmessage를 따른다. 첫 줄은 현재 Git 브랜치에서 계산한 식별자, 둘째 줄은 한국어 제목이다. 빈 줄 뒤 실제 변경 항목을 두 개 이상 적고, 검증 명령과 이번 실행 결과·범위를 기록한다. FAIL/NOT_RUN에는 원인과 후속 조건을 적으며 이전 티켓·테스트 수·PASS를 복사하지 않는다.
+
+설치는 node scripts/git/install-commit-hooks.mjs, 검사는 node --test scripts/git/commit-message.test.mjs로 수행한다. 기존 훅·전역 설정·사용자 변경과 인덱스를 보존하며 요청 밖 파일을 add/reset/restore하지 않는다. 훅 설치는 커밋·푸시 권한을 뜻하지 않는다. 이 규칙은 자동 생성 영역 밖에서 유지한다.

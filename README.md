@@ -481,3 +481,7 @@ npm test
 | [설계](doc/design.md) | 단계 전환, 변경 경계, 승인·증거 모델, 문서 모델, 외부 실행기와의 경계 |
 | [플러그인](doc/plugins.md) | 선택적으로 연결하는 외부 도구 — 명령 어댑터 계약, agent-knowledge 지식 검색 연결(비교만·사용) |
 | [최신 검증](doc/reviews/README.md) | 시험 결과·실행 조건·검증 한계 |
+
+## 커밋 메시지 설정
+
+[doc/commit-convention.md](doc/commit-convention.md)를 따른다. 새 clone에서는 node scripts/git/install-commit-hooks.mjs로 로컬 훅과 템플릿을 설치한다. node --test scripts/git/commit-message.test.mjs로 검사한다.
