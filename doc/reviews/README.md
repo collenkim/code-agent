@@ -4,6 +4,7 @@
 
 | 검증 | 범위 |
 |---|---|
+| [리뷰 근거·판정](2026-11-30-review-evidence-validation.md) | 기준별 원문·실행 기록·판정 계산·모델 호출 없는 입력 부족 처리와 자동/예제 검증 |
 | [워커 호스트 실행](2026-11-30-worker-execution-validation.md) | 입력 캡처·구조화 실행·실패/취소·두 워커 CLI와 실제 Codex 모델 호출 전 연결, 실제 모델 미실행 범위 |
 | [워커 참조 파일 검증](2026-11-30-artifact-verification.md) | 요청에 묶인 접근 정책, 실제 바이트·입력/산출물 범위, 링크·경로 변경, CLI·예제 검사와 Windows 파일 symlink 미실행 범위 |
 | [개발 워커 인계 계약](2026-11-29-worker-handoff-validation.md) | 공통 binding·해시 보존·현재 배정·수신 영수증·경합 및 두 워커 v1/v2·CLI 한정 검증. 기존 전체 런타임 시험과 구분 |
