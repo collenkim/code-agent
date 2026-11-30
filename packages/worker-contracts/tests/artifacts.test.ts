@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
 import { createHash } from 'node:crypto';
-import { ArtifactError, ArtifactPolicySchema, verifyArtifactSets, type ArtifactPolicy, type FileArtifact } from '../src/artifacts.js';
+import { captureVerifiedInputs, ArtifactError, ArtifactPolicySchema, verifyArtifactSets, type ArtifactPolicy, type FileArtifact } from '../src/artifacts.js';
 
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 const code = (expected: string) => (error: unknown) => error instanceof ArtifactError && error.code === expected;
@@ -226,4 +226,23 @@ test('explicit grants can read another project without falling back to the reque
   assert.equal(report.inputs[1].projectId, 'dependency');
   f.policy.projects.pop();
   assert.throws(() => verifyArtifactSets(f.sets, f.policy), code('artifact-project-denied'));
+});
+
+test('capture returns exactly the bytes hashed, opening each input only once', t => {
+  const f = fixture(t);
+  const open = t.mock.method(fs, 'openSync', fs.openSync);
+  const result = captureVerifiedInputs(f.sets, f.policy, 1000);
+  assert.deepEqual(result.documents[0].content, f.content);
+  assert.equal(open.mock.callCount(), 1);
+  assert.equal(digest(result.documents[0].content), result.verification.inputs[0].sha256);
+  fs.writeFileSync(f.file, 'later mutation');
+  assert.deepEqual(result.documents[0].content, f.content);
+  assert.equal(JSON.stringify(result.verification).includes('private-fixture-content'), false);
+});
+
+test('capture has a separate aggregate limit and never returns mismatched bytes', t => {
+  const f = fixture(t);
+  assert.throws(() => captureVerifiedInputs(f.sets, f.policy, f.content.length - 1), code('artifact-budget-exceeded'));
+  f.artifact.sha256 = 'f'.repeat(64);
+  assert.throws(() => captureVerifiedInputs(f.sets, f.policy, 1000), code('artifact-hash-mismatch'));
 });

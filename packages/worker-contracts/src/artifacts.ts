@@ -140,8 +140,8 @@ export interface ArtifactVerification {
   inputs: VerifiedArtifact[];
   outputs: VerifiedArtifact[];
 }
-/** 호출자가 관리하는 고정 스냅샷을 검사한다. 본문·절대 경로는 반환하지 않는다. */
-export function verifyArtifactSets(input: unknown, policyValue: unknown): ArtifactVerification {
+/** 호출자가 관리하는 고정 스냅샷을 검사한다. 공개 검증 응답은 본문을 제외하고, 캡처 호출만 검증한 바이트를 함께 반환한다. */
+function inspectArtifactSets(input: unknown, policyValue: unknown, captureLimit?: number): { verification: ArtifactVerification; documents: CapturedArtifact[] } {
   const sets = ArtifactSetsSchema.parse(input);
   const policy = ArtifactPolicySchema.parse(policyValue);
   if (sets.requestHash !== policy.requestHash) fail('artifact-policy-mismatch');
@@ -154,10 +154,12 @@ export function verifyArtifactSets(input: unknown, policyValue: unknown): Artifa
   };
   const checked: { plan: Planned; inspection: Inspection }[] = [];
   let total = 0;
+  const documents: CapturedArtifact[] = [];
   for (const plan of plans) {
     const before = inspect(plan.root, plan.artifact.path);
     if (before.stat.size > BigInt(policy.limits.maxFileBytes)) fail('artifact-too-large');
-    if (before.stat.size > BigInt(policy.limits.maxTotalBytes - total)) fail('artifact-budget-exceeded');
+    if (before.stat.size > BigInt(policy.limits.maxTotalBytes - total) ||
+        (captureLimit !== undefined && before.stat.size > BigInt(captureLimit - total))) fail('artifact-budget-exceeded');
     const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
     const descriptor = io(() => fs.openSync(before.file, flags));
     try {
@@ -165,6 +167,7 @@ export function verifyArtifactSets(input: unknown, policyValue: unknown): Artifa
       if (!opened.isFile() || !sameFile(before.stat, opened)) fail('artifact-changed');
       if (!unchanged(before, inspect(plan.root, plan.artifact.path))) fail('artifact-changed');
       const hash = createHash('sha256');
+      const chunks: Buffer[] = [];
       const buffer = Buffer.alloc(64 * 1024);
       let bytes = 0;
       for (;;) {
@@ -172,14 +175,17 @@ export function verifyArtifactSets(input: unknown, policyValue: unknown): Artifa
         if (read === 0) break;
         bytes += read;
         if (bytes > policy.limits.maxFileBytes) fail('artifact-too-large');
-        if (total + bytes > policy.limits.maxTotalBytes) fail('artifact-budget-exceeded');
+        if (total + bytes > policy.limits.maxTotalBytes ||
+            (captureLimit !== undefined && total + bytes > captureLimit)) fail('artifact-budget-exceeded');
         hash.update(buffer.subarray(0, read));
+        if (captureLimit !== undefined) chunks.push(Buffer.from(buffer.subarray(0, read)));
       }
       if (BigInt(bytes) !== opened.size || !sameFile(opened, io(() => fs.fstatSync(descriptor, { bigint: true }))) ||
           !unchanged(before, inspect(plan.root, plan.artifact.path))) fail('artifact-changed');
       if (hash.digest('hex') !== plan.artifact.sha256) fail('artifact-hash-mismatch');
       total += bytes;
       report[plan.direction].push({ ...plan.artifact, bytes });
+      if (captureLimit !== undefined) documents.push({ artifact: { ...plan.artifact, bytes }, content: Buffer.concat(chunks, bytes) });
       checked.push({ plan, inspection: before });
     } finally { io(() => fs.closeSync(descriptor)); }
   }
@@ -187,10 +193,20 @@ export function verifyArtifactSets(input: unknown, policyValue: unknown): Artifa
   for (const { plan, inspection } of checked) {
     if (!unchanged(inspection, inspect(plan.root, plan.artifact.path))) fail('artifact-changed');
   }
-  return report;
+  return { verification: report, documents };
 }
 export const artifactCapabilities = {
   policyVersion: 1, requestVersions: [2], filesystemRead: true, filesystemWrite: false,
   contentHash: 'sha256', symlinks: 'deny', hardlinks: 'deny',
   snapshotIsolation: 'caller-owned', executionIdentityVerified: false,
 } as const;
+
+export interface CapturedArtifact { artifact: VerifiedArtifact; content: Buffer; }
+export function verifyArtifactSets(input: unknown, policyValue: unknown): ArtifactVerification {
+  return inspectArtifactSets(input, policyValue).verification;
+}
+/** 검증한 바이트를 신뢰하는 호스트에 전달한다. 프롬프트 생성 시 경로를 다시 열지 않는다. */
+export function captureVerifiedInputs(input: { requestHash: string; inputs: unknown[] }, policyValue: unknown, maxBytes: number) {
+  const limit = z.number().int().min(1).max(16 * 1024 * 1024).parse(maxBytes);
+  return inspectArtifactSets({ ...input, outputs: [] }, policyValue, limit);
+}

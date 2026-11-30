@@ -19,6 +19,7 @@
 | 바뀐 코드 | 갱신할 섹션 | 함께 맞출 중복 정의 |
 |---|---|---|
 | 저장소 루트 `packages/worker-contracts/` 인계·파일 검증 | §9, §10 | `doc/worker-handoff.md`·`doc/artifact-verification.md`, 두 워커의 스키마·capabilities·CLI·예제·계약 및 파일 시험. 기존 hook·게이트·상태 형식에는 아직 연결하지 않음 |
+| 저장소 루트 `packages/worker-runtime/` 호스트 실행 | §9, §10 | `doc/worker-execution.md`, 공통 파일 캡처·두 워커 execute/preflight·역할·capabilities·수동 예제·실행 시험. 기존 배정·게이트·상태 저장에는 미연결 |
 | `master/codexTransport.ts`·`master/codexPermissions.ts`의 관리 실행 권한 | §4.2, §5.4, §8, §9 | `doc/dashboard-interactions.md`의 host-permission 계약·지원 범위, `doc/master-control.md` 실행 인자, `README.md`·`doc/codex.md`, interaction 스키마·소비 경로, `runtimeSelect.STATE_SCHEMA` |
 | `consentPresentation.ts`·`consent.ts` 전문 표시 검사·파일 링크, `choiceServer.ts` 동의 후속 안내 | §4.2, §9 | Claude `ca-answer/SKILL.md`·`template/codex/ca-answer.md`·`ca-integrate/SKILL.md`, `doc/usage.md` 내부 처리·`doc/codex.md` 사용자 확인, 질문 크기 제한과 원본 `toolInput` 결속 |
 | `claudePermissions.ts`·`init.ts`·`doctor.ts` 명령 실행 권한 안내 | §5.1, §9 | `doc/install.md` 명령 실행 권한, 기존 프로젝트·local 설정 보존, 평가의 `settingSources`·`allowedTools` 보고 |
@@ -973,6 +974,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
 
+저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다.
+
 전문 표시 근거는 `consentPresentation.ts`, Claude 설치 권한 안내·파일별 진단은 `claudePermissions.ts`에 둔다. 평가의 준비·진척 판정과 지원 조건은 무료로 시험하는 `scripts/full-flow-fixtures.cjs`가 담당한다.
 
 배포 패키지는 `dist/agent`·`dist/core`·`template`만 담고 시험 산출물은 개발 빌드에 남긴다. 전체 시험은 파일 4개까지 병렬 실행하며 릴리스 확인·복구, 일반 적용·템플릿·MCP, npm 패키지 시험은 공통 fixture를 사용하는 별도 파일에서 돈다. 비TTY 확인은 파이프 자식에서 검사하므로 부모 터미널 여부로 생략하지 않는다.
@@ -1040,6 +1043,7 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 
 | 근거 | 확인할 내용 |
 |---|---|
+| [워커 호스트 실행 검증](reviews/2026-11-30-worker-execution-validation.md) | 검증한 바이트 캡처·Codex/Claude 모의 자식 프로세스·실패/취소·두 워커 실행·실제 Codex 모델 호출 전 연결. 실제 모델 품질 미검증 |
 | [워커 참조 파일 검증](reviews/2026-11-30-artifact-verification.md) | 실제 파일·허용 범위·해시·링크·검사 중 변경 및 두 워커 CLI·예제의 한정 검증. 파일 symlink·실제 호스트 등 생략 범위 포함 |
 | [개발 워커 인계 계약](reviews/2026-11-29-worker-handoff-validation.md) | 공통 변환·수신 상태 및 두 워커 v1/v2·CLI 한정 검증. 실제 런타임 연결·모델 실행은 미검증 |
 | [agent-knowledge 선택 연결 검증](reviews/2026-11-10-agent-knowledge-validation.md) | 최신 전체 자동 시험 결과·실행 조건, 어댑터 형식 1·2(`agentKnowledgeAdapter.test.ts`·`agentKnowledgeV2.test.ts` — 가짜 CLI `agentKnowledgeFixture.ts`)·호스트 검증과 shadow 갱신(`knowledgeRefs.test.ts`·`knowledgeContext.test.ts`)·진행 게이트(`knowledgeGate.test.ts`)·master 인계·회복(`masterKnowledge.test.ts`)·공통 계약 사례(`knowledgeHandoffContract.test.ts`)·실제 agent-knowledge CLI 종단(`agentKnowledgeRealCli.test.ts`·`knowledgeGateRealCli.test.ts`)의 범위, off 출력·요청 동일성, Codex 모의 시험의 샌드박스 표지 격리, 미확인 범위 |

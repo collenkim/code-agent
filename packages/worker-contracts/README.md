@@ -26,3 +26,5 @@ npm.cmd test
 `@code-agent/worker-contracts/artifacts`는 ArtifactPolicySchema·ArtifactError·verifyArtifactSets를 제공한다. 요청에 묶인 프로젝트·입력/산출물 경로·개정 허용과 실제 바이트 SHA-256을 대조한다. 파일 본문·절대 경로는 반환하지 않는다. [파일 검증 계약](../../doc/artifact-verification.md)의 호출자 스냅샷 책임과 오류 규칙을 따른다.
 
 보통은 두 워커의 verifyRequestArtifacts·verifyResultArtifacts·prepareVerifiedAcceptance를 사용한다. 기존 순수 인계 API와 v1 해시·스키마는 유지한다. 실제 파일 검사는 새로운 명령으로 명시적으로 호출한다.
+
+captureVerifiedInputs는 같은 검사·읽기에서 확보한 바이트를 신뢰하는 실행 호스트에 제공한다. 별도 캡처 총량 제한이 있고 파일을 다시 열지 않는다. 공개 verify 응답은 계속 본문을 제외한다. [호스트 실행](../../doc/worker-execution.md)에서 UTF-8 변환과 프롬프트 한도를 추가로 적용한다.

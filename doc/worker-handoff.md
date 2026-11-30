@@ -80,4 +80,4 @@ accepted는 **결과를 한 번 수신했다**는 뜻이다. needs-context·need
 
 ## 제공 범위
 
-공통 인계 API는 계약 값을 검사한다. 별도 [파일 검증 API](artifact-verification.md)는 호출자의 정책에 따른 실제 파일·경로·개정·바이트 해시를 대조한다. 실행 주체 인증, 모델 실행, 기존 결과 포맷 변환, planning/review hook 영속 저장 연결은 후속 작업이다. 해시는 서명이나 권한 증명이 아니다. agent-knowledge ItemRef의 출처 매핑도 별도로 다룬다.
+공통 인계 API는 계약 값을 검사한다. 별도 [파일 검증 API](artifact-verification.md)는 호출자의 정책에 따른 실제 파일·경로·개정·바이트 해시를 대조한다. 독립 [호스트 실행 API](worker-execution.md)는 검증한 바이트를 모델에 전달하고 세션·턴을 관찰한다. 실행 주체의 암호학적 인증, 기존 결과 포맷 변환, planning/review hook 영속 저장 연결은 후속 작업이다. 해시는 서명이나 권한 증명이 아니다. agent-knowledge ItemRef의 출처 매핑도 별도로 다룬다.
