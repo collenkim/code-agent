@@ -4,11 +4,12 @@
 
 | 검증 | 범위 |
 |---|---|
+| [외부 구현 리뷰 연결](2026-11-30-review-worker-validation.md) | 실제 worker CLI·전체 봉투 수신·현재 입력/CAS·취소·문서 복원·기존 리뷰 게이트 회귀 |
 | [리뷰 근거·판정](2026-11-30-review-evidence-validation.md) | 기준별 원문·실행 기록·판정 계산·모델 호출 없는 입력 부족 처리와 자동/예제 검증 |
 | [워커 호스트 실행](2026-11-30-worker-execution-validation.md) | 입력 캡처·구조화 실행·실패/취소·두 워커 CLI와 실제 Codex 모델 호출 전 연결, 실제 모델 미실행 범위 |
 | [워커 참조 파일 검증](2026-11-30-artifact-verification.md) | 요청에 묶인 접근 정책, 실제 바이트·입력/산출물 범위, 링크·경로 변경, CLI·예제 검사와 Windows 파일 symlink 미실행 범위 |
 | [개발 워커 인계 계약](2026-11-29-worker-handoff-validation.md) | 공통 binding·해시 보존·현재 배정·수신 영수증·경합 및 두 워커 v1/v2·CLI 한정 검증. 기존 전체 런타임 시험과 구분 |
-| [agent-knowledge 선택 연결·최신 자동 시험](2026-11-10-agent-knowledge-validation.md) | 어댑터 형식 1·2·호스트 검증·비교만(shadow)과 그 갱신·master 인계(형식 2·수신 범위·회복)·required 인계 근거의 진행 게이트 자동 회귀, 공통 계약 사례, 실제 agent-knowledge CLI 종단, off 출력·요청 동일성, Codex 모의 시험 격리, 실제 호스트·master-agent 미확인 범위, 전체 시험 조건·결과 |
+| [agent-knowledge 선택 연결·자동 시험](2026-11-10-agent-knowledge-validation.md) | 어댑터 형식 1·2·호스트 검증·비교만(shadow)과 그 갱신·master 인계(형식 2·수신 범위·회복)·required 인계 근거의 진행 게이트 자동 회귀, 공통 계약 사례, 실제 agent-knowledge CLI 종단, off 출력·요청 동일성, Codex 모의 시험 격리, 실제 호스트·master-agent 미확인 범위, 전체 시험 조건·결과 |
 | [회차 커밋 합치기](2026-11-03-cycle-squash-validation.md) | 후보·참조 대조, 비교 갱신·보관·실제 SSH 서명, 문서·메시지 일치, 병합 뒤 시작·동의 경로, 그 변경의 전체 시험 조건·결과 |
 | [호스트 흐름 검증](2026-11-03-host-flow-validation.md) | 동의·실행 권한·계획 TC·요구 원문·담당 세션·상태 보호·계약·타임라인의 자동 회귀와 제공된 호스트 증거 대조, 미확인 범위 |
 | [버전별 호스트 실측](2026-11-01-validation.md) | 명시된 호스트 버전에서 확인한 범위·한계와 원본 집계·재현 기준선. 현재 코드의 재검증 결과와 구분 |

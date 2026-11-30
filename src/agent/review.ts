@@ -1,3 +1,5 @@
+import { storeDir } from "./plugins/store";
+import { workerReviewProblems, workerInputChanged } from "./reviewWorkerState";
 import { localClock as clock } from "../core/text";
 import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join, posix, relative } from "path";
@@ -377,7 +379,7 @@ export function openRound(work: Work): string {
     const last = rounds[rounds.length - 1];
     // 같은 트리라도 마지막 회차 뒤 흐름이 따른 요구 개정의 영향이 있으면 요구 변경 회차로 다시 본다
     const impact = last ? impactAfter(active, last.at) : undefined;
-    if (last && last.treeHash === treeHash && !impact) {
+    if (last && last.treeHash === treeHash && !impact && !workerInputChanged(work, last)) {
       throw new Stop(
         `${last.round}회차가 이미 지금 트리를 보고 있습니다 — 고친 것이 없으면 새 회차를 열지 않습니다.\n` +
           `${agentName("ca-reviewer")}를 호출해 결과를 기록하세요. 고친 뒤에는 code-agent check부터 다시 돌리세요.`,
@@ -453,6 +455,7 @@ export function openRound(work: Work): string {
     `- 리뷰 대상 계획 파일 ${planPaths(work).length}개 (code-agent context 가 목록과 검증 증거를 준다)`,
     ...(prefilter.notice ? [`- ${prefilter.notice}`] : []),
     ...suspects,
+    ...(existsSync(join(storeDir(), "agent-review.json")) ? ["외부 리뷰 연결 설정이 있습니다 — 독립 리뷰어 대신 code-agent review worker로 실행·수신할 수 있습니다."] : []),
     "",
     `${agentName("ca-reviewer")}를 호출하세요. hook이 실행·완료와 결과를 기록하고 ${reviewDocFile(active.id)} 의 지적 표를 자동으로 채웁니다.`,
     "| id | 계획 파일 | 범위 | 상태 | 지적 | — 지적이 없으면 `- 없음`.",
@@ -581,7 +584,7 @@ export function reviewProblems(work: Work): string[] {
     return [`리뷰 회차가 없습니다 — code-agent review 로 회차를 열고 ${path} 에 지적을 적으세요`];
   }
 
-  const problems: string[] = [];
+  const problems: string[] = workerReviewProblems(work, last);
   if (last.baseCommit !== active.baseCommit || last.manifestHash !== hashManifest(work.manifest)) {
     problems.push("리뷰 회차가 지금 기준 커밋·경계 선언 위의 것이 아닙니다 — code-agent review 로 다시 여세요");
   }

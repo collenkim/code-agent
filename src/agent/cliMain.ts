@@ -170,6 +170,7 @@ const USAGE = `code-agent — Claude Code·Codex 위에서 도는 개발 절차 
   code-agent test-repair <TC-ID…> --cause <assertion|fixture|notation|filesystem> --reason <근거>
                                       동결된 테스트의 구현 오류를 고치는 창 — 실패한 ⑦ TC 의 파일만 지정 테스트 담당이 고치고, 다음 check 가 기계 검사·리뷰 회차가 재검토
   code-agent review                   11 코드 리뷰 — 회차를 열고 독립 리뷰어의 시작·완료와 결과는 hook이 기록
+  code-agent review worker [status | cancel <배정 ID> | recover <배정 ID>]  외부 agent-review 실행·수신·조회·취소·문서 복원
   code-agent review cross --by <claude|codex>   두 호스트 설치 시 — 다른 호스트가 같은 회차를 교차 리뷰 (읽기 전용 실행)
   code-agent integrate                12 통합 검증 — 기준 커밋 위의 깨끗한 worktree 에서 전체 build · test
 
@@ -529,6 +530,14 @@ async function runCommandBody(command: string | undefined, args: string[]): Prom
       return 0;
     }
     case "review":
+      if (args[0] === "worker") {
+        const worker = require("./reviewWorker") as typeof import("./reviewWorker");
+        if (args.length === 1) print(await operation("review-worker", () => worker.runReviewWorker(repoRoot)));
+        else if (args.length === 2 && args[1] === "status") print(worker.reviewWorkerStatus(repoRoot));
+        else if (args.length === 3 && (args[1] === "cancel" || args[1] === "recover") && /^[a-f0-9-]{36}$/.test(args[2])) print(worker.settleReviewWorker(repoRoot, args[1], args[2]));
+        else throw new Stop("사용법: code-agent review worker [status | cancel <배정 ID> | recover <배정 ID>]");
+        return 0;
+      }
       // 회차를 열면 리뷰어에게 넘길 context 파일도 쓴다
       print(await operation(args[0] === "cross" ? "cross" : "open-round", () => args[0] === "cross" ? crossReview(repoRoot, option(args, "by")) : [openRound(requireValidatable(repoRoot, "review")), "", ...(stageHandoff(repoRoot, "review")?.lines ?? [])].join("\n")));
       return 0;

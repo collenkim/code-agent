@@ -138,6 +138,7 @@ export function observeReviewer(input: ReviewHookInput, projectDir?: string, hos
   const candidates = reviewersOf(opened).filter((run) => run.sessionId === session && run.agentId === agent);
   const started = [...candidates].reverse().find(open) ?? candidates.at(-1);
   if (!started) throw new Error("이 회차에서 시작한 리뷰어의 완료 이벤트가 아닙니다.");
+  if (started.worker) throw new Error("외부 리뷰는 직접 실행·검증한 수신 경로만 완료할 수 있습니다.");
   const report = reviewerReport(input, repoRoot, started.startedAt);
   // 범위·경로·상태 칸처럼 판단이 아닌 형식은 코드가 고친다 — 그래도 남는 문제만 담당에게 돌려보낸다
   const body = normalizeReviewTable(normalizeFindings(report.replace(/^##\s*지적\s*\n/, "")), planned, REVIEWER_ID).body;
@@ -212,7 +213,7 @@ function recordHookFailure(input: ReviewHookInput, projectDir: string | undefine
       if (!current || !last) return { value: false };
       const runs = materializeReviewers(last, planned);
       const run = [...runs].reverse().find((item) => item.sessionId === input.session_id && item.agentId === input.agent_id && open(item));
-      if (!run || run.ignored) return { value: false };
+      if (!run || run.worker || run.ignored) return { value: false };
       run.failure = { class: "hook-failure", at: new Date().toISOString(), detail: detail.replace(/\s+/g, " ").slice(0, 300) };
       return { log: current, value: true };
     }, { hook: true });

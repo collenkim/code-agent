@@ -34,6 +34,7 @@ export const FINDING_CLOSED = "해결";
 // ---- 타입 ----
 
 export interface ReviewerRun {
+  worker?: import("./reviewWorkerState").ReviewWorkerRecord;
   sessionId: string; agentId: string; startedAt: string; host?: HostName;
   completedAt?: string; result?: string;
   /** 같은 agent id 로 끝난 실행을 재개(resume)한 Start — 새 실행으로 append 한다 */
@@ -227,7 +228,7 @@ export function materializeReviewers(round: ReviewRound, planned: readonly strin
 }
 /** 받아들인(ignored·failure 없는) 실행 중 완료되고 표 규칙을 지킨 첫 실행. 옛 기록(hook 이 내용 검사를 하지 않던 때)은 여기서 걸러진다 */
 export function effectiveReviewer(round: ReviewRound, planned: readonly string[]): ReviewerRun | undefined {
-  return reviewersOf(round).find((run) => !run.ignored && !run.failure && !!run.completedAt && run.result !== undefined
+  return reviewersOf(round).find((run) => (!run.worker || (run.worker.status === "accepted" && run.worker.delivery.status === "accepted")) && !run.ignored && !run.failure && !!run.completedAt && run.result !== undefined
     && reviewResultProblems(run.result, planned, REVIEWER_ID).length === 0);
 }
 export interface ReviewerState {

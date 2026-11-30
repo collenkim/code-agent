@@ -1,6 +1,6 @@
 # 개발 워커의 호스트 실행
 
-agent-planning과 agent-review는 v2 요청을 검증하고 실제 참조 파일을 읽은 뒤 설치된 Codex 또는 Claude Code를 호출한다. 공통 구현은 [worker-runtime](../packages/worker-runtime/README.md), 파일 검증은 [worker-contracts](../packages/worker-contracts/README.md)다. 기존 code-agent/master-agent의 자동 배정·잠금·진행 게이트에는 아직 연결하지 않았다.
+agent-planning과 agent-review는 v2 요청을 검증하고 실제 참조 파일을 읽은 뒤 설치된 Codex 또는 Claude Code를 호출한다. 공통 구현은 [worker-runtime](../packages/worker-runtime/README.md), 파일 검증은 [worker-contracts](../packages/worker-contracts/README.md)다. code-agent의 구현 리뷰는 review worker 명령으로 배정·잠금 수신·진행 게이트에 연결한다. 계획 워커와 master-agent 직접 배정은 별도 단계다.
 
 ## 실행 입력과 설정
 
@@ -73,6 +73,6 @@ draft는 status(ready/needs-context/needs-decision), questions, documents로 구
 
 stdout은 JSON 하나이고 오류의 원시 stderr·문서 본문은 노출하지 않는다. 실행 오류는 종료 코드 1, 명령 사용법은 2, JSON 인자 파일 접근 오류는 3이다. 성공 응답의 초안·질문·지적에는 입력 내용을 인용할 수 있으므로 호출자가 결과 보관 권한을 관리한다.
 
-자동 시험은 모의 호스트와 합성 자료를 사용한다. capabilities의 modelExecution: true는 호출 경로 구현을, execution.liveModelValidated: false는 실제 모델 검증 미실행을 나타낸다. 실제 모델 smoke는 사람이 명시적으로 선택한 호스트·모델로 수동 실행한다. 모델 품질 평가, 계획 산출물 발행, 기존 게이트 연결은 후속 작업이다.
+자동 시험은 모의 호스트와 합성 자료를 사용한다. capabilities의 modelExecution: true는 호출 경로 구현을, execution.liveModelValidated: false는 실제 모델 검증 미실행을 나타낸다. 실제 모델 smoke는 사람이 명시적으로 선택한 호스트·모델로 수동 실행한다. 모델 품질 평가·계획 산출물 발행·계획 게이트 연결은 후속 작업이다. 구현 리뷰 연결은 [외부 리뷰 연결](review-worker.md)을 따른다.
 
 리뷰 실행 봉투 v2와 평가서·실행 기록 v1은 [근거 리뷰 검증](reviews/2026-11-30-review-evidence-validation.md)을 따른다. 기존 validate/prepare 명령만으로 새 평가서의 근거까지 검증했다고 판단하지 않는다.
