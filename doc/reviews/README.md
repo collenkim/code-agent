@@ -4,6 +4,7 @@
 
 | 검증 | 범위 |
 |---|---|
+| [외부 계획 문서 변환](2026-12-01-planning-documents-validation.md) | 확정 지시서 ID·역할별 문서 집합·기존 게이트 직접 검사. 자동 워커/critic 배정과 수신 저장은 미연결 |
 | [외부 구현 리뷰 연결](2026-11-30-review-worker-validation.md) | 실제 worker CLI·전체 봉투 수신·현재 입력/CAS·취소·문서 복원·기존 리뷰 게이트 회귀 |
 | [리뷰 근거·판정](2026-11-30-review-evidence-validation.md) | 기준별 원문·실행 기록·판정 계산·모델 호출 없는 입력 부족 처리와 자동/예제 검증 |
 | [워커 호스트 실행](2026-11-30-worker-execution-validation.md) | 입력 캡처·구조화 실행·실패/취소·두 워커 CLI와 실제 Codex 모델 호출 전 연결, 실제 모델 미실행 범위 |

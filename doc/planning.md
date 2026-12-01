@@ -176,3 +176,14 @@ code-agent planning dispatch common
 관찰된 계획 작업은 동일 입력의 중복 호출을 줄이는 구조다. 실제 모델의 토큰 절감량·지연·판단 품질은 별도 실측 대상이다.
 
 외부 의존 계약은 같은 동기 판정 구간에서 같은 계약(저장소·경로·기준 커밋·항목)의 Git 결과를 재사용한다. 다음 비동기 구간에는 다시 검증한다. 기준 커밋의 blob 만 읽으므로 제공 저장소의 작업 트리 변경은 검증 결과를 바꾸지 않는다.
+
+## 외부 계획 문서 변환
+
+`preparePlanningWorkerDocuments(work, role, workDocuments)`는 직접 실행한 agent-planning의 `prepare-publication-acceptance` 결과 중 workDocuments를 받아 읽기 전용으로 검사한다. 전달 값 자체는 실행 인증이 아니며 신뢰하는 호출자가 현재 배정과 전체 발행을 먼저 검증해야 한다.
+
+- analysis는 01-requirements.md, design은 03-design.md·04-functional.md, plan은 plan.json·07-test-spec.md만 받는다. 누락·중복·다른 파일·대기 상태·현재 단계 불일치는 거부한다.
+- 01의 인용과 확정 지시서를 대조해 기존 REQ/DONE/CON 번호를 연결한다. 잘못 지정된 번호나 누락된 원문을 임의로 고치지 않는다.
+- `stagedDocumentProblems`를 그대로 호출한다. 출처·필수 섹션·근거·AC/TC·범위·보존·재현 조건은 기존 완료 hook과 같다. 이전 자유 문서에 세부 설계가 없으면 게이트가 차단한다.
+- blocked는 문제와 빈 문서 배열을 반환한다. ready는 역할별 문서와 변환 전·후·지시서의 SHA-256을 반환한다. 원래 발행 해시와 출처 ID를 추가한 문서 해시는 구분한다.
+
+02 영향 분석과 선행 문서, 업무 상태·질문·승인은 쓰지 않는다. 자동 워커/critic 배정·수신 영속 저장·기존 승인 흐름의 연결은 후속 작업이다. 전체 형식은 [agent-planning 발행 계약](../../agent-planning/docs/publication.md)을 따른다.

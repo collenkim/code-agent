@@ -16,6 +16,8 @@
 
 ### 1.1 변경 → 갱신 대응표
 
+외부 계획 문서 변환(`planningWorkerDocuments.ts`)은 §6.1·§9·§10, `doc/planning.md`의 외부 문서 절, agent-planning의 workDocuments 계약·렌더러·관련 시험을 함께 맞춘다. 기존 상태 형식과 자동 배정은 변경하지 않는다.
+
 | 바뀐 코드 | 갱신할 섹션 | 함께 맞출 중복 정의 |
 |---|---|---|
 | 저장소 루트 `packages/worker-contracts/` 인계·파일 검증 | §9, §10 | `doc/worker-handoff.md`·`doc/artifact-verification.md`, 두 워커의 스키마·capabilities·CLI·예제·계약 및 파일 시험. 기존 hook·게이트·상태 형식에는 아직 연결하지 않음 |
@@ -493,6 +495,8 @@ Codex 관리 실행의 start·verify·repro·integrate에 필요한 Git 쓰기 �
 `flow advance --json`은 준비·문서·접수·사전 판별과 모든 `PHASES`의 재개 위치를 결정한다. 호스트 인계·SQLite·잠금·중단 후 재개는 [LangGraph 실행 구조](langgraph.md), master 통신·정지·제어권은 [master 연동](master-control.md)이 정본이다. 단계별 게이트는 §3, 계획·검증 내부 흐름은 아래 절을 따른다.
 
 ### 6.1 계획 작업 (analysis·impact·design·plan, `planningVersion=1`)
+
+외부 계획 문서의 읽기 전용 변환은 `planningWorkerDocuments.ts`가 담당한다. 검증된 workDocuments에서 현재 역할의 출력만 받고 지시서의 기존 REQ/DONE/CON ID를 연결한 뒤 `stagedDocumentProblems`로 검사한다. 선행 문서·02 영향 분석·상태는 쓰지 않는다. 이 함수의 ready는 해당 문서 검사 결과이며 실행 인증·자동 배정·수신 저장·승인·전환은 별도다. [문서 변환 계약](planning.md#외부-계획-문서-변환)을 따른다.
 
 배정의 `FUN-AC`·`TST-CASE` 제출 전 점검과 design·plan 기준, `ca-writer`는 테스트 작성 요구를 구체적인 입력·호출·기대값·오류를 검증하는 AC·TC로 연결한다. 같은 동작 TC 하나에 기능 AC와 테스트 작성 AC를 함께 연결할 수 있다. 전체 테스트 실행·통과와 기존 파일 보존 자체는 실행 절차·preserve에 두며 별도 TC를 추가하지 않는다. 기존 구조 검사와 critic 반려는 유지하고, `node --test` 같은 문자열만으로 정상 동작 TC를 거부하지 않는다.
 
@@ -979,6 +983,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 9. 코드 모듈 지도
 
+`planningWorkerDocuments.ts`는 외부 계획 문서의 역할별 출력 집합·출처 ID를 대조하고 기존 `stagedChecks.ts`로 검사하는 읽기 전용 연결이다. 현재 CLI·hook의 자동 호출 경로는 추가하지 않는다.
+
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
 
 저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다. agent-planning은 구조화 초안과 실행 봉투 v2를 검사하고 별도 정책으로 [독립 산출물 묶음](../../agent-planning/docs/publication.md)을 발행한다. 기존 planning 저장·승인 연결은 별도다. 외부 agent-review의 근거 정책이 실행 봉투 v2와 result v2를 구성한다. reviewWorker.ts가 구현 리뷰를 현재 회차에 배정하고 전체 봉투를 재검증해 기존 지적·게이트에 연결한다. 계획 critic은 기존 경로다. [외부 리뷰 연결](review-worker.md)이 설정·수신·복원의 정본이다.
@@ -1045,6 +1051,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+[외부 계획 문서 변환 검증](reviews/2026-12-01-planning-documents-validation.md)은 출처 ID·문서 소유 범위·기존 게이트 직접 검사와 자동 배정·저장 미연결 범위를 기록한다.
 
 [외부 구현 리뷰 연결 검증](reviews/2026-11-30-review-worker-validation.md)은 실제 worker CLI·합성 호스트의 잠금 수신, 차단·복원과 전체 런타임 회귀 범위를 기록한다.
 
