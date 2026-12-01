@@ -633,6 +633,13 @@ export function criticCrossPoint(work: Work, state: PlanningState, now = Date.no
   const { view, awaiting } = planningCrossView(orphanView(attempts, now), crossQuestionViews(work));
   return { dispatchId: critic.dispatchId, attempts, view, awaiting, point: crossPointState(view) };
 }
+/** 외부 critic은 관찰한 실행 호스트를 안다. 이후 호출자의 호스트가 바뀌어도 같은 호스트로 교차 검토하지 않는다. */
+export function planningCriticHost(state: PlanningState): "codex" | "claude" | undefined {
+  const worker = state.tasks.find(record => record.task.role === "critic")?.attempts.at(-1)?.worker;
+  if (worker?.request?.schema !== "agent-review.request") return undefined;
+  const host = (worker.execution as { host?: unknown } | undefined)?.host;
+  return host === "codex" || host === "claude" ? host : undefined;
+}
 /**
  * 현재 critic 결과에 대한 교차 검토가 끝났는지 — 교차 검증을 선택한 프로젝트의 계획 제출 조건. 중지 지점은 통과하고,
  * 완료 지점은 질문 대기·실패·기각되지 않은 차단 지적이 없어야 한다. 열린 지점은 직전 실행의 원인을 붙인다.
@@ -647,7 +654,7 @@ export function crossCriticProblems(work: Work, state: PlanningState): string[] 
   const criticBlocking = (state.tasks.find(record => record.task.role === "critic")?.attempts.at(-1)?.result?.findings ?? [])
     .some(finding => finding.severity === "blocking");
   if (criticBlocking && !["completed", "running", "stopped"].includes(point.state)) return [];
-  const caller = runtimeHost();
+  const caller = planningCriticHost(state) ?? runtimeHost();
   const host = pointHost(view) ?? (caller ? otherHost(caller) : undefined);
   const by = `--by ${host ?? "<다른 호스트>"}`;
   switch (point.state) {

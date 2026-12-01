@@ -20,7 +20,7 @@
 
 | 바뀐 코드 | 갱신할 섹션 | 함께 맞출 중복 정의 |
 |---|---|---|
-| `planningWorker.ts`·`planningWorkerInput.ts` 외부 계획 실행·수신 | §6.1, §8, §9, §10 | `doc/planning-worker.md`·`doc/planning.md`, CLI 안내·hook 명령 허용/담당 소유 분리, `runtimeSelect.STATE_SCHEMA`, agent-planning capabilities·연동 문서 |
+| `planningWorker.ts`·`planningWorkerInput.ts`·`planningWorkerCritic.ts` 외부 계획 실행·수신 | §6.1, §8, §9, §10 | `doc/planning-worker.md`·`doc/planning.md`, CLI 안내·hook 명령 허용/담당 소유 분리, `runtimeSelect.STATE_SCHEMA`, agent-planning·agent-review capabilities·연동 문서. critic 기준은 `ca-critic.md` 의미 검토 범위와 대조 |
 | 저장소 루트 `packages/worker-contracts/` 인계·파일 검증 | §9, §10 | `doc/worker-handoff.md`·`doc/artifact-verification.md`, 두 워커의 스키마·capabilities·CLI·예제·계약 및 파일 시험. 기존 hook·게이트·상태 형식에는 아직 연결하지 않음 |
 | 저장소 루트 `packages/worker-runtime/` 호스트 실행 | §9, §10 | `doc/worker-execution.md`, 공통 파일 캡처·두 워커 execute/preflight·역할·capabilities·수동 예제·실행 시험. 리뷰 평가서/실행 기록/verify-assessment는 `agent-review/docs/review-policy.md`와 대조. 기존 배정·게이트·상태 저장에는 미연결 |
 | `master/codexTransport.ts`·`master/codexPermissions.ts`의 관리 실행 권한 | §4.2, §5.4, §8, §9 | `doc/dashboard-interactions.md`의 host-permission 계약·지원 범위, `doc/master-control.md` 실행 인자, `README.md`·`doc/codex.md`, interaction 스키마·소비 경로, `runtimeSelect.STATE_SCHEMA` |
@@ -497,7 +497,9 @@ Codex 관리 실행의 start·verify·repro·integrate에 필요한 Git 쓰기 �
 
 ### 6.1 계획 작업 (analysis·impact·design·plan, `planningVersion=1`)
 
-외부 계획 실행은 명시적으로 `planning worker <ID>`를 선택한다. `planningWorkerInput.ts`가 배정 입력·선행 초안을 고정하고 `planningWorker.ts`가 신뢰하는 CLI 실행·발행·현재 입력/CAS 수신을 연결한다. `planningWorkerDocuments.ts`는 검증된 workDocuments의 현재 역할 출력에 기존 REQ/DONE/CON ID를 연결하고 `stagedDocumentProblems`로 검사한다. 영수증과 반영 내용을 먼저 저장하고 문서 전체를 확인한 후 완료한다. 중간 실패는 running/applying으로 게이트를 막고 `planning worker recover <ID>`로 복구한다. native hook은 외부 배정을 완료하지 않는다. 기존 배정 한도·02 영향 분석·critic·승인·단계 게이트를 유지하며 [외부 계획 워커](planning-worker.md)를 따른다.
+외부 계획 실행은 명시적으로 `planning worker <ID>`를 선택한다. `planningWorkerInput.ts`가 배정 입력·선행 초안을 고정하고 `planningWorker.ts`가 신뢰하는 CLI 실행·발행·현재 입력/CAS 수신을 연결한다. `planningWorkerDocuments.ts`는 검증된 workDocuments의 현재 역할 출력에 기존 REQ/DONE/CON ID를 연결하고 `stagedDocumentProblems`로 검사한다. 영수증과 반영 내용을 먼저 저장하고 문서 전체를 확인한 후 완료한다. 중간 실패는 running/applying으로 게이트를 막고 `planning worker recover <ID>`로 복구한다. native hook은 외부 배정을 완료하지 않는다. 기존 배정 한도·02 영향 분석·승인·단계 게이트를 유지하며 [외부 계획 워커](planning-worker.md)를 따른다.
+
+critic 역할은 같은 명령에서 agent-review의 독립 실행을 선택한다. `planningWorkerCritic.ts`가 현재 계획 해시·배정 해시와 ca-critic의 의미 검토 기준·AC를 요청에 묶고, 전체 실행 봉투를 검증한 수신만 기존 근거·blocking/advisory 지적·질문으로 변환한다. 재검토에는 직전 지적을 전달하며 생성 맥락은 현재 원문 근거가 아니다. 계획 문서를 쓰지 않고 추가 질문만 같은 반영·복구 절차로 저장한다. 두 호스트 모드에서는 현재 메인 호스트의 critic을 요구하고 실제 critic과 같은 호스트의 교차 검토를 거부한다. 기본 advance 담당과 사람 승인 조건은 유지한다.
 
 배정의 `FUN-AC`·`TST-CASE` 제출 전 점검과 design·plan 기준, `ca-writer`는 테스트 작성 요구를 구체적인 입력·호출·기대값·오류를 검증하는 AC·TC로 연결한다. 같은 동작 TC 하나에 기능 AC와 테스트 작성 AC를 함께 연결할 수 있다. 전체 테스트 실행·통과와 기존 파일 보존 자체는 실행 절차·preserve에 두며 별도 TC를 추가하지 않는다. 기존 구조 검사와 critic 반려는 유지하고, `node --test` 같은 문자열만으로 정상 동작 TC를 거부하지 않는다.
 
@@ -894,7 +896,7 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 8. 상태·산출물 파일 지도
 
-상태 세대 28은 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
+상태 세대 29는 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. critic 요청은 agent-review 형식이며 `worker.review`에 평가서·파생 결과·전체 봉투 해시를 보존한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·작성 워커의 발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
 
 | Git 보관 ref | 쓰기·읽기 | 수명 |
 |---|---|---|
@@ -986,11 +988,11 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 9. 코드 모듈 지도
 
-`planningWorkerInput.ts`는 외부 계획의 고정 입력·안정적인 참조 ID·선행 초안을 구성한다. `planningWorker.ts`는 선택 CLI 배정·실행·발행·잠금 수신·중단 복구를 담당하며, `planningWorkerDocuments.ts`의 읽기 전용 변환과 기존 `stagedChecks.ts`를 사용한다. 작업 상태·문서 쓰기는 code-agent가 소유한다.
+`planningWorkerInput.ts`는 외부 계획의 고정 입력·안정적인 참조 ID·선행 초안을 구성한다. `planningWorker.ts`는 선택 CLI 배정·실행·발행·잠금 수신·중단 복구를 담당하며, `planningWorkerDocuments.ts`의 읽기 전용 변환과 기존 `stagedChecks.ts`를 사용한다. `planningWorkerCritic.ts`는 독립 검토 요청·기준과 검증된 평가서의 근거·지적·질문 변환을 담당한다. 작업 상태·문서 쓰기는 code-agent가 소유한다.
 
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
 
-저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다. agent-planning은 구조화 초안과 실행 봉투 v2를 검사하고 별도 정책으로 [독립 산출물 묶음](../../agent-planning/docs/publication.md)을 발행한다. 기존 planning 저장·승인 연결은 별도다. 외부 agent-review의 근거 정책이 실행 봉투 v2와 result v2를 구성한다. reviewWorker.ts가 구현 리뷰를 현재 회차에 배정하고 전체 봉투를 재검증해 기존 지적·게이트에 연결한다. 계획 critic은 기존 경로다. [외부 리뷰 연결](review-worker.md)이 설정·수신·복원의 정본이다.
+저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다. agent-planning은 구조화 초안과 실행 봉투 v2를 검사하고 별도 정책으로 [독립 산출물 묶음](../../agent-planning/docs/publication.md)을 발행한다. planningWorker가 기존 planning 저장·게이트에 연결하며 승인은 별도다. 외부 agent-review의 근거 정책이 실행 봉투 v2와 result v2를 구성한다. reviewWorker.ts가 구현 리뷰를 현재 회차에 배정하고 전체 봉투를 재검증해 기존 지적·게이트에 연결한다. 계획 critic은 planningWorkerCritic.ts로 선택 연결한다. [외부 리뷰 연결](review-worker.md)과 [외부 계획 워커](planning-worker.md)가 각 설정·수신·복원의 정본이다.
 
 전문 표시 근거는 `consentPresentation.ts`, Claude 설치 권한 안내·파일별 진단은 `claudePermissions.ts`에 둔다. 평가의 준비·진척 판정과 지원 조건은 무료로 시험하는 `scripts/full-flow-fixtures.cjs`가 담당한다.
 
@@ -1054,6 +1056,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+[외부 계획 critic 검증](reviews/2026-12-02-planning-critic-validation.md)은 실제 review CLI·합성 호스트의 기준별 근거·지적·질문·현재 입력/CAS·복구와 교차 검토 호스트 경계를 기록한다.
 
 [외부 계획 실행·수신 검증](reviews/2026-12-01-planning-worker-validation.md)은 실제 planning CLI·합성 호스트의 배정·문서 저장·질문·CAS·중단 복구와 native hook 분리를 기록한다.
 

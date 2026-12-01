@@ -23,7 +23,7 @@ import { hostAssets, hostCommand, hostCommandConfigError, type Host } from "./ho
 import { questionsFile, workDocsDir } from "./layout";
 import { claudeModelArgs, claudeModelOf, codexModelArgs, codexModelOf, modelLabel } from "./modelPolicy";
 import { mutatePlanning, planningWork } from "./planning";
-import { criticCrossPoint, crossQuestionViews, inputFiles, loadPlanning, questionText, referenceProblem, taskCurrent, withPlanningCache } from "./planningState";
+import { criticCrossPoint, crossQuestionViews, inputFiles, loadPlanning, planningCriticHost, questionText, referenceProblem, taskCurrent, withPlanningCache } from "./planningState";
 import { changedList, changedSincePrevious, CROSS_HEADING, crossRequired, loadReview, mutateReview, normalizeFindings, REVIEW_BLOCK, reviewDocFile, type ReviewLog } from "./review";
 import {
   classifyCrossFailure, COUNTER_LABEL, CROSS_NO_ANSWER, crossBudgets, crossPointDecision, crossPointState, crossPreflight, grantScope,
@@ -632,6 +632,7 @@ export function crossCritic(root: string, by: string | undefined): string {
     const critic = state0.tasks.find((record) => record.task.role === "critic");
     const last = critic?.attempts.at(-1);
     if (!critic || !last || last.status !== "completed" || !taskCurrent(work, state0, critic)) throw new Stop("관찰된 critic 완료 결과가 먼저 필요합니다 — planning advance 로 critic 을 배정하세요.");
+    if (planningCriticHost(state0) === host) throw new Stop("외부 critic을 실행한 호스트와 다른 호스트로 교차 검토하세요.");
     const dispatchId = last.dispatchId;
     const inputs = inputFiles(work, critic.task, state0);
     const previous = previousCrossFindings(state0, dispatchId);

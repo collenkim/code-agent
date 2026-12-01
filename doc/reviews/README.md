@@ -4,6 +4,7 @@
 
 | 검증 | 범위 |
 |---|---|
+| [외부 계획 critic](2026-12-02-planning-critic-validation.md) | 선택 배정·실제 review CLI·원문 근거·차단/권고 지적·질문·수신 CAS·복구·교차 호스트 분리 |
 | [외부 계획 실행·수신](2026-12-01-planning-worker-validation.md) | 선택 배정·고정 입력·실제 CLI·합성 호스트·문서 게이트·질문·수신 CAS·복구·native hook 소유 분리 |
 | [외부 계획 문서 변환](2026-12-01-planning-documents-validation.md) | 확정 지시서 ID·역할별 문서 집합·기존 게이트 직접 검사. 자동 워커/critic 배정과 수신 저장은 미연결 |
 | [외부 구현 리뷰 연결](2026-11-30-review-worker-validation.md) | 실제 worker CLI·전체 봉투 수신·현재 입력/CAS·취소·문서 복원·기존 리뷰 게이트 회귀 |

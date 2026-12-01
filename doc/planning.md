@@ -4,7 +4,7 @@ Claude와 Codex 모두 아래 계약을 사용한다. Claude는 `planning-event`
 
 새로 시작한 작업은 실제 서브 에이전트 실행 결과를 연결해 다음 단계로 진행한다. 관찰된 계획 작업이 없던 버전에서 시작한 작업은 그 절차로 재개한다. `code-agent status`의 **계획 처리** 줄로 구분한다.
 
-analysis·design·plan은 선택적으로 `planning worker <ID>`로 외부 agent-planning을 실행할 수 있다. 배정·고정 입력·기존 문서 게이트·수신 저장·질문·중단 복구는 [외부 계획 워커](planning-worker.md)를 따른다. 기본 advance의 담당과 critic·승인 절차는 기존 경로를 사용한다.
+analysis·design·plan은 선택적으로 `planning worker <ID>`로 외부 agent-planning을, critic은 agent-review를 실행할 수 있다. 배정·고정 입력·기존 게이트·수신 저장·질문·중단 복구는 [외부 계획 워커](planning-worker.md)를 따른다. critic의 차단·권고 지적을 보존하며 기본 advance의 담당과 승인 절차는 기존 경로를 사용한다.
 
 ## 역할과 게이트
 
@@ -188,4 +188,4 @@ code-agent planning dispatch common
 - `stagedDocumentProblems`를 그대로 호출한다. 출처·필수 섹션·근거·AC/TC·범위·보존·재현 조건은 기존 완료 hook과 같다. 이전 자유 문서에 세부 설계가 없으면 게이트가 차단한다.
 - blocked는 문제와 빈 문서 배열을 반환한다. ready는 역할별 문서와 변환 전·후·지시서의 SHA-256을 반환한다. 원래 발행 해시와 출처 ID를 추가한 문서 해시는 구분한다.
 
-이 변환 함수는 02 영향 분석과 선행 문서, 업무 상태·질문·승인을 쓰지 않는다. 배정·수신 영속 저장·질문·현재 역할 문서 반영은 [선택 실행 어댑터](planning-worker.md)가 담당한다. 외부 critic 연결은 후속 작업이며 기존 승인은 유지한다. 전체 형식은 [agent-planning 발행 계약](../../agent-planning/docs/publication.md)을 따른다.
+이 변환 함수는 02 영향 분석과 선행 문서, 업무 상태·질문·승인을 쓰지 않는다. 배정·수신 영속 저장·질문·현재 역할 문서 반영은 [선택 실행 어댑터](planning-worker.md)가 담당한다. 같은 어댑터의 critic은 agent-review로 독립 검토하며 기존 승인은 유지한다. 전체 형식은 [agent-planning 발행 계약](../../agent-planning/docs/publication.md)을 따른다.

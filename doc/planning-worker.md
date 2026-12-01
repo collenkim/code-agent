@@ -1,6 +1,6 @@
 # 외부 계획 워커
 
-`planning worker <작업 ID>`는 준비된 analysis·design·plan 작업을 agent-planning으로 배정하고, 실행·발행·문서 검사를 거친 결과를 저장한다. 기존 배정 한도와 선행 조건을 사용한다. 기본 `planning advance`는 기존 담당을 호출하며, 외부 실행은 이 명령으로 명시적으로 선택한다.
+`planning worker <작업 ID>`는 준비된 analysis·design·plan 작업을 agent-planning으로, critic 작업을 agent-review로 배정한다. 실행·수신 검증을 거쳐 문서 또는 검토 결과를 저장하며 기존 배정 한도와 선행 조건을 사용한다. 기본 `planning advance`는 기존 담당을 호출하며, 외부 실행은 이 명령으로 명시적으로 선택한다.
 
 ## 설정과 사용
 
@@ -26,19 +26,22 @@
 
 경로와 모델은 설치 환경에 맞춘다. `kind`는 `codex` 또는 `claude`다. 호스트의 실행·버전 조건은 [공통 실행 계약](worker-execution.md)을 따른다.
 
+critic은 같은 구조의 `~/.code-agent/agent-review.json`을 읽는다. `schema`는 `code-agent.agent-review`, `cli`는 agent-review의 CLI 경로다. [구현 리뷰](review-worker.md)와 이 설정을 공유하며 매 실행은 독립 세션이다. 두 호스트를 설치한 프로젝트에서는 critic 설정의 `host.kind`가 현재 메인 호스트와 같아야 한다. 교차 검토는 실제 critic 실행 호스트의 반대 호스트가 맡는다. 메인 호스트를 바꿨더라도 이 기준은 유지하며 교차 명령은 critic을 실행한 메인 호스트에서 진행한다.
+
 ```text
 code-agent planning prepare
 code-agent planning worker analysis
 code-agent planning result analysis
 code-agent planning cancel analysis
 code-agent planning worker recover analysis
+code-agent planning worker critic
 ```
 
 ID는 prepare로 등록한 현재 단계의 작업 ID를 사용한다. 이미 현재 입력으로 완료된 작업은 재사용한다. 실행 중인 배정은 다시 호출하지 않는다. `cancel`은 수신을 취소해 늦은 결과를 거부하며 실행 중인 자식 프로세스를 즉시 종료하는 명령은 아니다. 호스트 시간 제한은 실행 감독기가 적용한다.
 
 ## 입력·수신·문서 반영
 
-배정 잠금 안에서 기존 입력 목록, 지시서, 정책, 답변, 호스트 지침과 선행 결과를 고정한다. 요청의 sourceRequest는 확정 지시서의 REQ/DONE/CON 원문을 순서대로 연결한 문자열이다. 지시서 파일 전체도 입력에 보존한다. 원본 경로에서 유도한 안정적인 참조 ID를 사용해 다음 단계에서도 선행 초안의 인용을 유지한다. 검증된 선행 워커 초안은 구조화 입력으로 이어받는다.
+배정 잠금 안에서 기존 입력 목록, 지시서, 정책, 답변, 호스트 지침과 선행 결과를 고정한다. 작성 워커 요청의 sourceRequest는 확정 지시서의 REQ/DONE/CON 원문을 순서대로 연결한 문자열이다. 지시서 파일 전체도 입력에 보존한다. 원본 경로에서 유도한 안정적인 참조 ID를 사용해 다음 단계에서도 선행 초안의 인용을 유지한다. 검증된 선행 워커 초안은 구조화 입력으로 이어받는다.
 
 스냅샷과 발행 묶음은 `.code-agent/work/<ID>/planning-worker/<dispatchId>/` 아래에 둔다. 모델은 고정 입력만 받고 프로젝트 파일을 직접 수정하지 않는다. 입력 한도는 합계 1 MiB이며 초과 시 실패한다.
 
@@ -50,4 +53,12 @@ ID는 prepare로 등록한 현재 단계의 작업 ID를 사용한다. 이미 �
 
 `worker recover <ID>`는 모델을 다시 호출하지 않고 같은 영수증의 남은 문서를 반영한다. 파일이 반영 전 바이트 또는 수신한 내용과 같을 때만 진행하므로 중복 질문을 만들거나 다른 편집을 덮어쓰지 않는다. 원본·맥락·대상 문서가 달라졌으면 복구를 거부한다. 이때 운영자가 변경 내용을 확인해 충돌을 해소해야 한다. 반영 대기 중 취소·재배정은 먼저 복구하도록 막는다.
 
-02 영향 분석·critic·교차 검토·계획 제출·사람 승인·단계 이동은 기존 절차를 따른다. 외부 critic 자동 연결은 후속 작업이다. 실제 모델 품질과 운영 중 강제 종료·전원 장애는 [검증 기록](reviews/2026-12-01-planning-worker-validation.md)의 NOT_RUN 범위다.
+## 독립 critic 수신
+
+critic은 현재 계획의 승인 해시와 배정 입력 해시를 `plan-review` 대상에 묶는다. 검토 기준은 기존 ca-critic의 요구 원문·영향 경로·설계 일치·테스트 실행 가능성·미결 정책과 각 AC다. 재검토에는 직전 지적을 맥락으로 전달하되 현재 파일의 원문 인용으로 다시 확인한다.
+
+agent-review의 `prepare-dispatch` → `execute` → `prepare-execution-acceptance`를 호출하며 발행·계획 문서 쓰기는 하지 않는다. 전체 실행 봉투 해시를 수신 영수증에 묶고 평가서·파생 결과를 `worker.review`에 보존한다. 기준별 근거와 지적은 원래 파일·줄로 연결한다. 생성 맥락을 지적의 원문 근거로 쓰거나 원문 인용이 일치하지 않으면 수신을 거부한다.
+
+blocking 지적은 기존 계획 게이트를 막고 advisory는 권고로 남긴다. needs-context는 코드가 질문 번호·Origin을 부여해 needs-input으로 저장하며 함께 온 지적도 보존한다. 필수 자료 부족은 모델 호출 없이 질문으로 받는다. 질문 반영 중 실패하면 같은 영수증으로 복구한다. no-findings는 검토 완료일 뿐 승인 권한이 아니다.
+
+02 영향 분석·교차 검토·계획 제출·사람 승인·단계 이동은 기존 절차를 따른다. 실제 모델 품질과 운영 중 강제 종료·전원 장애는 [critic 검증 기록](reviews/2026-12-02-planning-critic-validation.md)의 NOT_RUN 범위다.

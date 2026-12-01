@@ -16,6 +16,20 @@ import { loadWork } from "../agent/work";
 import { withInteraction } from "../agent/tty";
 import { ID, FUNCTIONAL, TESTS, PLAN, root, advance, write, dispatch, finish, throughDesign, crossPlanningSetup, crossProblems, editPlanning, ago, chain, DIR, SPEC } from "./planningFixture";
 
+test("외부 critic을 실행한 호스트로 교차 검토를 재호출하지 않는다", () => {
+  const cross = crossPlanningSetup();
+  try {
+    editPlanning(state => {
+      const attempt = state.tasks.find(record => record.task.role === "critic")!.attempts.at(-1)!;
+      attempt.worker = { request: { schema: "agent-review.request" }, execution: { host: "claude" } } as NonNullable<typeof attempt.worker>;
+    });
+    const before = loadPlanning(loadWork(root)!);
+    assert.throws(() => withCaller("codex", () => crossCritic(root, "claude")), /외부 critic을 실행한 호스트와 다른 호스트/);
+    assert.equal(cross.calls(), 0);
+    assert.deepEqual(loadPlanning(loadWork(root)!), before);
+  } finally { cross.cleanup(); }
+});
+
 test("두 호스트 설치에서 critic 뒤 교차 검토가 남으면 advance 의 next 와 status 다음: 이 planning cross 를 안내한다(E5)", async () => {
   const cross = crossPlanningSetup();
   try {
