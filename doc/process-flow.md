@@ -981,7 +981,7 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
 
-저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다. 외부 agent-review의 근거 정책이 실행 봉투 v2와 result v2를 구성한다. reviewWorker.ts가 구현 리뷰를 현재 회차에 배정하고 전체 봉투를 재검증해 기존 지적·게이트에 연결한다. 계획 critic은 기존 경로다. [외부 리뷰 연결](review-worker.md)이 설정·수신·복원의 정본이다.
+저장소 루트 `packages/worker-runtime/`은 Codex/Claude 새 세션·구조화 응답·입력 캡처·시간/출력 제한·취소·실행 기록을 제공한다. 두 워커의 execute가 사용하며 기존 런타임 상태는 쓰지 않는다. [호스트 실행 계약](worker-execution.md)이 설정·결과·검증 한계의 정본이다. agent-planning은 구조화 초안과 실행 봉투 v2를 검사하고 별도 정책으로 [독립 산출물 묶음](../../agent-planning/docs/publication.md)을 발행한다. 기존 planning 저장·승인 연결은 별도다. 외부 agent-review의 근거 정책이 실행 봉투 v2와 result v2를 구성한다. reviewWorker.ts가 구현 리뷰를 현재 회차에 배정하고 전체 봉투를 재검증해 기존 지적·게이트에 연결한다. 계획 critic은 기존 경로다. [외부 리뷰 연결](review-worker.md)이 설정·수신·복원의 정본이다.
 
 전문 표시 근거는 `consentPresentation.ts`, Claude 설치 권한 안내·파일별 진단은 `claudePermissions.ts`에 둔다. 평가의 준비·진척 판정과 지원 조건은 무료로 시험하는 `scripts/full-flow-fixtures.cjs`가 담당한다.
 

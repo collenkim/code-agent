@@ -51,13 +51,13 @@ execution에는 runId, host, requestedModel, hostVersion, 관찰한 sessionId/tu
 
 ## 두 워커의 결과
 
-계획 워커는 schema: agent-planning.execution, schemaVersion: 1의 봉투에 요청 연결·검증 기록·execution·draft·draftHash·publication: pending을 반환한다.
+계획 워커는 schema: agent-planning.execution, schemaVersion: 2의 봉투에 요청 연결·resultId·검증 기록·origin·modelCalled·execution·draft·draftHash·publication: pending을 반환한다.
 
-draft는 status(ready/needs-context/needs-decision), questions, documents로 구성한다. 문서에는 id·kind·content만 있다. ready에는 단계에 맞는 requirements 또는 design, plan 단계에는 plan과 test-spec이 필요하고 질문은 없어야 한다. 대기 상태에는 질문이 필요하다. 문서·질문 ID 중복을 거부한다. 경로를 모델이 정하거나 파일을 발행하지 않는다. 이 봉투는 agent-planning.result가 아니며 기존 수신 검사에 직접 넘길 수 없다. 산출물 발행·업무 형식 변환은 후속 작업이다.
+draft는 요구·원문 인용·수락 기준·설계 근거·작업·파일·TC를 구조화한다. 단계별 선행 자료가 없으면 모델 호출 없이 질문을 반환한다. execute는 파일을 쓰지 않으며 이 봉투를 기존 결과 수신 검사에 직접 넘기지 않는다. publish가 현재 배정·입력·실행 봉투와 별도 쓰기 정책을 대조해 독립 문서 묶음과 result v2로 변환한다. 필드·검사·발행·재시도는 [계획 산출물 계약](../../agent-planning/docs/publication.md)을 따른다. 기존 계획 문서 반영·승인 게이트 연결은 후속 작업이다.
 
 리뷰 워커는 schema: agent-review.execution, schemaVersion: 2의 봉투에 reviewPolicyVersion·origin·modelCalled·verification·execution·assessment·assessmentHash·result·acceptance: pending을 반환한다. [근거 리뷰 정책](../../agent-review/docs/review-policy.md)에 따라 기준별 인용과 현재 대상/입력에 연결된 실행 기록을 검사하고 최종 판정을 계산한다. 필수 근거가 없으면 모델을 호출하지 않고 execution: null인 needs-context를 반환한다. 정식 result는 기존 v2 계약을 유지하며 요청 binding과 runId(입력 검사만 수행하면 새 로컬 ID)로 구성한다. 전체 봉투와 resultId를 보관하여 재전송 시 유지한다.
 
-계획 CLI는 status: executed / validation: host-and-draft, 리뷰 CLI는 모델 검토 시 status: executed / validation: review-evidence다. 리뷰 입력 부족은 status: needs-context / validation: review-readiness이며 modelCalled: false다. 검토 결과의 의미적 정확성과 실제 모델 품질은 별도 검증이 필요하다. 최신 배정 수신·사용자 승인·테스트 실행·단계 완료는 별도다. 호출자는 저장된 현재 상태와 대조해 수신하고 잠금/트랜잭션 안에서 CAS를 적용해야 한다. 실행 중 취소·재배정된 요청을 실행 성공만으로 수락하지 않는다.
+계획 CLI는 모델 호출 시 status: executed, 입력 부족 시 status: needs-context이며 validation: planning-traceability다. 리뷰 CLI는 모델 검토 시 status: executed / validation: review-evidence다. 리뷰 입력 부족은 status: needs-context / validation: review-readiness이며 modelCalled: false다. 검토 결과의 의미적 정확성과 실제 모델 품질은 별도 검증이 필요하다. 최신 배정 수신·사용자 승인·테스트 실행·단계 완료는 별도다. 호출자는 저장된 현재 상태와 대조해 수신하고 잠금/트랜잭션 안에서 CAS를 적용해야 한다. 실행 중 취소·재배정된 요청을 실행 성공만으로 수락하지 않는다.
 
 ## 오류와 검증 범위
 
@@ -73,6 +73,6 @@ draft는 status(ready/needs-context/needs-decision), questions, documents로 구
 
 stdout은 JSON 하나이고 오류의 원시 stderr·문서 본문은 노출하지 않는다. 실행 오류는 종료 코드 1, 명령 사용법은 2, JSON 인자 파일 접근 오류는 3이다. 성공 응답의 초안·질문·지적에는 입력 내용을 인용할 수 있으므로 호출자가 결과 보관 권한을 관리한다.
 
-자동 시험은 모의 호스트와 합성 자료를 사용한다. capabilities의 modelExecution: true는 호출 경로 구현을, execution.liveModelValidated: false는 실제 모델 검증 미실행을 나타낸다. 실제 모델 smoke는 사람이 명시적으로 선택한 호스트·모델로 수동 실행한다. 모델 품질 평가·계획 산출물 발행·계획 게이트 연결은 후속 작업이다. 구현 리뷰 연결은 [외부 리뷰 연결](review-worker.md)을 따른다.
+자동 시험은 모의 호스트와 합성 자료를 사용한다. capabilities의 modelExecution: true는 호출 경로 구현을, execution.liveModelValidated: false는 실제 모델 검증 미실행을 나타낸다. 실제 모델 smoke는 사람이 명시적으로 선택한 호스트·모델로 수동 실행한다. 모델 품질 평가·계획 게이트 연결은 후속 작업이다. 독립 계획 발행은 [검증 기록](../../agent-planning/docs/publication-validation.md), 구현 리뷰 연결은 [외부 리뷰 연결](review-worker.md)을 따른다.
 
 리뷰 실행 봉투 v2와 평가서·실행 기록 v1은 [근거 리뷰 검증](reviews/2026-11-30-review-evidence-validation.md)을 따른다. 기존 validate/prepare 명령만으로 새 평가서의 근거까지 검증했다고 판단하지 않는다.
