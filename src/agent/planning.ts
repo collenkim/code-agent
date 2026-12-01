@@ -511,10 +511,15 @@ export function planningResult(root: string, id: string): string {
     return JSON.stringify({ task: record.task, current: taskCurrent(work, state, record), last: last && { ...last, ...(result ? { result } : {}), correction: last.correction && { error: last.correction.error, used: last.correction.used } } }, null, 2);
   });
 }
-export function dispatchPlanning(root: string, id: string): string {
+export function dispatchPlanning(root: string, id: string, attach?: (work: Work, state: PlanningState, record: TaskRecord) => void): string {
   const work = currentRequestWork(root, planningWork(root));
   const notes: TimelineInput[] = [];
-  const output = withPlanningCache(() => JSON.stringify(mutatePlanning(work, state => { alignTasks(work, state); return dispatchState(work, state, id, undefined, notes); }), null, 2));
+  const output = withPlanningCache(() => JSON.stringify(mutatePlanning(work, state => {
+    alignTasks(work, state);
+    const result = dispatchState(work, state, id, undefined, notes);
+    if (!result.cached && attach) attach(work, state, state.tasks.find(record => record.task.id === id)!);
+    return result;
+  }), null, 2));
   for (const note of notes) recordEvent(root, note);
   return output;
 }
@@ -660,6 +665,11 @@ export function cancelPlanning(root: string, id: string): string {
   const output = withPlanningCache(() => mutatePlanning(work, state => {
     const last = state.tasks.find(record => record.task.id === id)?.attempts.at(-1);
     if (!last || !["running", "needs-correction"].includes(last.status)) throw new Stop("실행 중인 작업이 아닙니다.");
+    if (last.worker?.pending) throw new Stop(`수신한 문서 반영을 먼저 복구하세요: planning worker recover ${id}`);
+    if (last.worker) {
+      last.worker.status = "cancelled";
+      last.worker.delivery = { ...last.worker.delivery, revision: last.worker.delivery.revision + 1, status: "cancelled" };
+    }
     cancelled = { dispatchId: last.dispatchId, reason: last.returnPending ? "되돌림 뒤 종료된 담당의 배정 회수" : `${last.status} 배정 취소`,
       agents: state.agents.filter(agent => agent.dispatchId === last.dispatchId && !agent.finished).map(agent => agent.id) };
     if (last.returnPending) {

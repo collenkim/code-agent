@@ -146,7 +146,7 @@ function pointedResult(work: Work, snapshot: ReturnType<typeof loadPlanning>, ag
   if (raw.split(/\r?\n/).filter(line => new RegExp(RESULT_POINTER.source).test(line)).length !== 1) return { error: "복수 결과 포인터는 받을 수 없습니다" };
   const allowed = snapshot.tasks.flatMap(record => {
     const last = record.attempts.at(-1);
-    return last?.status === "running" && TASK_AGENTS[record.task.role] === agent.type && (!agent.dispatchId || agent.dispatchId === last.dispatchId)
+    return last?.status === "running" && !last.worker && TASK_AGENTS[record.task.role] === agent.type && (!agent.dispatchId || agent.dispatchId === last.dispatchId)
       ? [stagingPath(work.active.id, last.dispatchId, RESULT_FILE)] : [];
   });
   const written = resultPointerPath(pointer[1]);
@@ -234,7 +234,7 @@ function markOrphaned(attempt: TaskAttempt, detail: string, kind?: string): void
  * (advance 의 고아 판정 orphanState 와 같은 기준: 연결된 담당이 모두 끝나야 고아다).
  */
 function orphanLinked(state: PlanningState, agent: PlanningAgent, linked: TaskAttempt | undefined, detail: string, kind?: string): void {
-  if (!linked || state.agents.some(other => other !== agent && !other.finished && other.dispatchId === linked.dispatchId)) return;
+  if (!linked || linked.worker || state.agents.some(other => other !== agent && !other.finished && other.dispatchId === linked.dispatchId)) return;
   markOrphaned(linked, detail, kind);
 }
 /** 실행 중 단계·입력이 바뀌었으면 그 사유. 진행 중 배정은 취소한다(늦은 결과는 새 입력의 결과가 아니다) */
@@ -271,6 +271,7 @@ function decideStop(input: ReviewHookInput, work: Work, state: PlanningState, pr
   };
   const linkedRecord = agent.dispatchId ? state.tasks.find(item => item.attempts.at(-1)?.status === "running" && item.attempts.at(-1)?.dispatchId === agent.dispatchId) : undefined;
   const linked = linkedRecord?.attempts.at(-1);
+  if (linked?.worker) return { kind: "ignored" };
   if (linked?.returnPending) delete linked.returnPending;
   /**
    * 취소·교체된 배정의 늦은 결과 — 되돌리지 않고 담당 기록만 남기며 시도는 건드리지 않는다. 보고한 시도가 이미 실행 중이 아니면
@@ -298,6 +299,7 @@ function decideStop(input: ReviewHookInput, work: Work, state: PlanningState, pr
     // JSON 자체가 깨졌을 때는 시작 시 유일하게 연결된 배정만 교정한다. 병렬 담당을 추측하지 않는다.
     const record = identity ? state.tasks.find(item => item.task.id === identity.taskId) : state.tasks.find(item => item.attempts.at(-1)?.dispatchId === agent.dispatchId);
     const last = record?.attempts.at(-1);
+    if (last?.worker) return { kind: "ignored" };
     // 식별 필드가 이미 실행 중이 아닌 시도(취소·고아·교체·종료)를 가리키면 형식과 상관없이 그 배정의 늦은 결과다(아래 식별과 같다)
     const reportedAttempt = identity && typeof identity.dispatchId === "string" ? record?.attempts.find(attempt => attempt.dispatchId === identity.dispatchId) : undefined;
     if (reportedAttempt && reportedAttempt.status !== "running") return lateResult(reportedAttempt);
@@ -350,6 +352,7 @@ function decideStop(input: ReviewHookInput, work: Work, state: PlanningState, pr
   // 식별
   const reported = prepared.reported!;
   const record = state.tasks.find(item => item.task.id === reported.taskId), last = record?.attempts.at(-1);
+  if (last?.worker) return { kind: "ignored" };
   if (!record || !last || last.status !== "running" || last.dispatchId !== reported.dispatchId || last.inputHash !== reported.inputHash || (agent.dispatchId && agent.dispatchId !== last.dispatchId) || TASK_AGENTS[record.task.role] !== agent.type || Date.parse(agent.startedAt) < Date.parse(last.at)) {
     const reportedAttempt = record?.attempts.find(attempt => attempt.dispatchId === reported.dispatchId);
     // 보고한 시도가 이미 실행 중이 아니다(취소·고아·교체·종료) — 담당의 시작 연결과 상관없이 그 배정의 늦은 결과다
@@ -483,7 +486,7 @@ export function observePlanner(input: ReviewHookInput, projectDir?: string, opti
   withPlanningCache(() => {
     if (input.hook_event_name === "SubagentStart") {
       const writers = mutatePlanning(work, state => {
-        const candidates = state.tasks.filter(record => TASK_AGENTS[record.task.role] === input.agent_type && record.attempts.at(-1)?.status === "running");
+        const candidates = state.tasks.filter(record => TASK_AGENTS[record.task.role] === input.agent_type && record.attempts.at(-1)?.status === "running" && !record.attempts.at(-1)?.worker);
         if (!candidates.length) return [];
         // 끝나지 않은 같은 담당의 시작은 재개다(메인이 그 담당을 이어 부름 — 되돌림이 전달되지 않은 뒤 Claude 에서 실측). 새로 등록하지 않고
         // staging 도 다시 채우지 않는다 — 그 담당의 다음 Stop 이 연결된 배정으로 그대로 판정된다

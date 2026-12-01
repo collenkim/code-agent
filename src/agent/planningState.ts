@@ -71,6 +71,8 @@ export interface InputParts {
 }
 export interface HashedInput { hash: string; parts: InputParts }
 export interface TaskAttempt {
+  /** 외부 계획 실행은 native subagent hook으로 완료할 수 없다. */
+  worker?: import("./planningWorker").PlanningWorkerRecord;
   dispatchId: string; inputHash: string; at: string;
   status: "running" | "completed" | "needs-input" | "needs-correction" | "failed" | "cancelled" | "orphaned";
   result?: ResolvedResult; resultHash?: string; outputs?: Record<string, string>;
@@ -527,6 +529,8 @@ export function resultPointerPath(value: string): string {
   return quoted ? quoted[2].trim() : value.split(/\s/)[0].replace(/[`"'”]+$/, "");
 }
 export function runView(state: PlanningState, record: TaskRecord, attempt: TaskAttempt, now: number): RunView {
+  if (attempt.worker) return { state: attempt.worker.pending || now > Date.parse(attempt.worker.deadline) ? "suspect" : "running", dispatchId: attempt.dispatchId, elapsedMin: minutesSince(now, attempt.at), observedStart: true,
+    reason: attempt.worker.pending ? "외부 계획 문서 반영을 복구해야 합니다" : "외부 계획 워커 실행 중입니다. 종료된 실행은 planning cancel로 회수하세요" };
   const agentType = TASK_AGENTS[record.task.role];
   const verdict = orphanState({ attempt, agentType, agents: state.agents, now });
   const dispatched = Date.parse(attempt.at), elapsedMin = minutesSince(now, attempt.at);

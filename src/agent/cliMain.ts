@@ -162,6 +162,7 @@ const USAGE = `code-agent — Claude Code·Codex 위에서 도는 개발 절차 
   code-agent planning repair <ID>     관찰된 출력 형식 오류를 같은 입력에서 한 번 교정
   code-agent planning dispatch <ID>   입력 묶음·담당 에이전트·결과 계약 반환 (같은 입력은 재사용)
   code-agent planning cancel <ID>     중단된 배정 취소 (이전 실행 결과는 거부)
+  code-agent planning worker <ID>     외부 계획 워커 배정·실행·검증·저장 (recover <ID>: 문서 반영 복구)
   code-agent planning cross --by <claude|codex>   두 호스트 설치 시 — 다른 호스트가 critic 입력으로 계획을 교차 검토 (읽기 전용 실행)
   code-agent repro                    fix 전용 — 재현 TC 의 실패를 보고 증거로 남긴다 (그 전에는 고칠 파일을 쓸 수 없다)
   code-agent check                    8 정적 분석·컴파일 — build + 품질·보안 기준의 명령을 돌리고 증거로 기록
@@ -283,7 +284,7 @@ const UNTIMED = new Set(["update", "version", "doctor", "usage", "help", "--help
  */
 const PROGRESS = new Set(["next", "flow", "back", "start", "check", "test", "verify", "test-repair", "review", "integrate", "repro"]);
 const PROGRESS_SUB: Record<string, readonly string[]> = {
-  planning: ["advance", "prepare", "dispatch", "repair", "cancel", "cross", "reuse-answer"], plan: ["submit"], consent: ["prepare", "apply", "finish"],
+  planning: ["advance", "prepare", "dispatch", "worker", "repair", "cancel", "cross", "reuse-answer"], plan: ["submit"], consent: ["prepare", "apply", "finish"],
 };
 const progressCommand = (command: string, args: string[]): boolean => PROGRESS.has(command) || (PROGRESS_SUB[command]?.includes(args[0] ?? "") ?? false);
 
@@ -382,6 +383,12 @@ async function runCommandBody(command: string | undefined, args: string[]): Prom
       else if (args[0] === "reuse-answer" && args.length === 4) print(await operation("reuse-answer", () => planningReuseAnswer(repoRoot, args[1], args[2], args[3])));
       else if (args[0] === "status") print(planningJson(JSON.parse(planningStatus(repoRoot))));
       else if (args[0] === "result" && args[1]) print(planningJson(JSON.parse(planningResult(repoRoot, args[1]))));
+      else if (args[0] === "worker") {
+        const worker = require("./planningWorker") as typeof import("./planningWorker");
+        if (args.length === 2) print(await operation("planning-worker", () => worker.runPlanningWorker(repoRoot, args[1])));
+        else if (args.length === 3 && args[1] === "recover") print(await operation("planning-worker-recover", () => worker.recoverPlanningWorker(repoRoot, args[2])));
+        else throw new Stop("planning worker <ID> | worker recover <ID>");
+      }
       else if (args[0] === "repair" && args[1]) print(await operation("repair", () => planningAssignmentCli(handoffPlanning(repoRoot, repairPlanning(repoRoot, args[1])))));
       else if (args[0] === "dispatch" && args[1]) print(await operation("dispatch", () => planningAssignmentCli(handoffPlanning(repoRoot, dispatchPlanning(repoRoot, args[1])))));
       else if (args[0] === "cancel" && args[1]) print(await operation("cancel", () => cancelPlanning(repoRoot, args[1])));

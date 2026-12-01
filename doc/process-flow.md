@@ -16,10 +16,11 @@
 
 ### 1.1 변경 → 갱신 대응표
 
-외부 계획 문서 변환(`planningWorkerDocuments.ts`)은 §6.1·§9·§10, `doc/planning.md`의 외부 문서 절, agent-planning의 workDocuments 계약·렌더러·관련 시험을 함께 맞춘다. 기존 상태 형식과 자동 배정은 변경하지 않는다.
+외부 계획 문서 변환(`planningWorkerDocuments.ts`)은 §6.1·§9·§10, `doc/planning.md`의 외부 문서 절, agent-planning의 workDocuments 계약·렌더러·관련 시험을 함께 맞춘다. 실행·수신·복구와 상태 형식 변경은 아래 planningWorker 행을 따른다.
 
 | 바뀐 코드 | 갱신할 섹션 | 함께 맞출 중복 정의 |
 |---|---|---|
+| `planningWorker.ts`·`planningWorkerInput.ts` 외부 계획 실행·수신 | §6.1, §8, §9, §10 | `doc/planning-worker.md`·`doc/planning.md`, CLI 안내·hook 명령 허용/담당 소유 분리, `runtimeSelect.STATE_SCHEMA`, agent-planning capabilities·연동 문서 |
 | 저장소 루트 `packages/worker-contracts/` 인계·파일 검증 | §9, §10 | `doc/worker-handoff.md`·`doc/artifact-verification.md`, 두 워커의 스키마·capabilities·CLI·예제·계약 및 파일 시험. 기존 hook·게이트·상태 형식에는 아직 연결하지 않음 |
 | 저장소 루트 `packages/worker-runtime/` 호스트 실행 | §9, §10 | `doc/worker-execution.md`, 공통 파일 캡처·두 워커 execute/preflight·역할·capabilities·수동 예제·실행 시험. 리뷰 평가서/실행 기록/verify-assessment는 `agent-review/docs/review-policy.md`와 대조. 기존 배정·게이트·상태 저장에는 미연결 |
 | `master/codexTransport.ts`·`master/codexPermissions.ts`의 관리 실행 권한 | §4.2, §5.4, §8, §9 | `doc/dashboard-interactions.md`의 host-permission 계약·지원 범위, `doc/master-control.md` 실행 인자, `README.md`·`doc/codex.md`, interaction 스키마·소비 경로, `runtimeSelect.STATE_SCHEMA` |
@@ -496,7 +497,7 @@ Codex 관리 실행의 start·verify·repro·integrate에 필요한 Git 쓰기 �
 
 ### 6.1 계획 작업 (analysis·impact·design·plan, `planningVersion=1`)
 
-외부 계획 문서의 읽기 전용 변환은 `planningWorkerDocuments.ts`가 담당한다. 검증된 workDocuments에서 현재 역할의 출력만 받고 지시서의 기존 REQ/DONE/CON ID를 연결한 뒤 `stagedDocumentProblems`로 검사한다. 선행 문서·02 영향 분석·상태는 쓰지 않는다. 이 함수의 ready는 해당 문서 검사 결과이며 실행 인증·자동 배정·수신 저장·승인·전환은 별도다. [문서 변환 계약](planning.md#외부-계획-문서-변환)을 따른다.
+외부 계획 실행은 명시적으로 `planning worker <ID>`를 선택한다. `planningWorkerInput.ts`가 배정 입력·선행 초안을 고정하고 `planningWorker.ts`가 신뢰하는 CLI 실행·발행·현재 입력/CAS 수신을 연결한다. `planningWorkerDocuments.ts`는 검증된 workDocuments의 현재 역할 출력에 기존 REQ/DONE/CON ID를 연결하고 `stagedDocumentProblems`로 검사한다. 영수증과 반영 내용을 먼저 저장하고 문서 전체를 확인한 후 완료한다. 중간 실패는 running/applying으로 게이트를 막고 `planning worker recover <ID>`로 복구한다. native hook은 외부 배정을 완료하지 않는다. 기존 배정 한도·02 영향 분석·critic·승인·단계 게이트를 유지하며 [외부 계획 워커](planning-worker.md)를 따른다.
 
 배정의 `FUN-AC`·`TST-CASE` 제출 전 점검과 design·plan 기준, `ca-writer`는 테스트 작성 요구를 구체적인 입력·호출·기대값·오류를 검증하는 AC·TC로 연결한다. 같은 동작 TC 하나에 기능 AC와 테스트 작성 AC를 함께 연결할 수 있다. 전체 테스트 실행·통과와 기존 파일 보존 자체는 실행 절차·preserve에 두며 별도 TC를 추가하지 않는다. 기존 구조 검사와 critic 반려는 유지하고, `node --test` 같은 문자열만으로 정상 동작 TC를 거부하지 않는다.
 
@@ -893,6 +894,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 8. 상태·산출물 파일 지도
 
+상태 세대 28은 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
+
 | Git 보관 ref | 쓰기·읽기 | 수명 |
 |---|---|---|
 | `refs/code-agent/archive/<ID>/<회차>`(충돌 시 접미사) | `cycleGit.ts`가 합치기 전 HEAD를 새 이름으로 보관하고 이전 회차 SHA 조회에 사용 | 기본 push refspec 밖의 로컬 ref. start·deliver에서 작업 브랜치가 없어진 ID만 기존 OID를 대조해 삭제 |
@@ -983,7 +986,7 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 9. 코드 모듈 지도
 
-`planningWorkerDocuments.ts`는 외부 계획 문서의 역할별 출력 집합·출처 ID를 대조하고 기존 `stagedChecks.ts`로 검사하는 읽기 전용 연결이다. 현재 CLI·hook의 자동 호출 경로는 추가하지 않는다.
+`planningWorkerInput.ts`는 외부 계획의 고정 입력·안정적인 참조 ID·선행 초안을 구성한다. `planningWorker.ts`는 선택 CLI 배정·실행·발행·잠금 수신·중단 복구를 담당하며, `planningWorkerDocuments.ts`의 읽기 전용 변환과 기존 `stagedChecks.ts`를 사용한다. 작업 상태·문서 쓰기는 code-agent가 소유한다.
 
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
 
@@ -1051,6 +1054,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+[외부 계획 실행·수신 검증](reviews/2026-12-01-planning-worker-validation.md)은 실제 planning CLI·합성 호스트의 배정·문서 저장·질문·CAS·중단 복구와 native hook 분리를 기록한다.
 
 [외부 계획 문서 변환 검증](reviews/2026-12-01-planning-documents-validation.md)은 출처 ID·문서 소유 범위·기존 게이트 직접 검사와 자동 배정·저장 미연결 범위를 기록한다.
 

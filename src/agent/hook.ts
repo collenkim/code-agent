@@ -127,7 +127,7 @@ const MODEL_SUBCOMMANDS = [
   "read",
   "status",
   "plan submit", "plan preflight", "plan apply-files",
-  "planning prepare", "planning advance", "planning status", "planning result", "planning dispatch", "planning repair", "planning cancel", "planning cross", "planning contracts", "planning reuse-answer",
+  "planning prepare", "planning advance", "planning status", "planning result", "planning dispatch", "planning worker", "planning repair", "planning cancel", "planning cross", "planning contracts", "planning reuse-answer",
   "docs",
   "survey",
   "manifest check",
