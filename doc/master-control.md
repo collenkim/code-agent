@@ -100,6 +100,11 @@ Codex 준비는 관리 실행과 같은 실행 파일(연동의 Codex 호스트 
 | mutating | `reconcile` | — | 실행·인계를 프로세스 확인과 함께 대조한다 |
 | mutating | `policy` | `patch` | §12 정책 일부를 바꾼다(범위 검사) |
 | mutating | `revoke` | `grantId`, `reason?` | 자기 권한만 회수한다. 권한을 주는 명령은 없다 |
+| mutating | `task-branch` | `taskNumber`, `workId`, `commit` | 인계된 작업의 로컬 `task/<번호>`를 생성하거나 fast-forward한다 |
+
+`task-branch`는 제어 잠금 안에서 토큰·소유자·세대를 재확인한다. TASK 번호와 작업 ID는 영숫자로 시작하는 영숫자·점·하이픈·밑줄 64자 이내이며 브랜치 이름은 Git 규칙도 충족해야 한다. 전체 커밋 해시(소문자 40자 또는 64자), 단일 부모, 해당 작업의 반영 영수증 변경, 사람 선택 또는 승인된 위임, 연결된 제어자와 실행 호스트·세션을 대조한다. master는 별도로 인계 순서와 검증 증거를 확인한다.
+
+같은 커밋이면 그대로 성공한다. 다른 작업 트리에서 사용 중이거나 현재 체크아웃한 브랜치, 심볼릭 참조, 이름 충돌, 갈라진 이력은 변경하지 않는다. 변경할 때는 예상 이전 해시를 지정한 `git update-ref --no-deref`를 사용한다. 체크아웃·reset·push는 수행하지 않는다. 성공 응답에는 `branch`·`workId`·`commit`이 들어간다.
 
 `links`(`missionId`·`taskId`·`attemptId`·`planVersion`·`invocationId`)는 실행 기록과 작업 연결에 남아 master 의 임무·작업·시도·계획과 code-agent 의 작업·시도·세션을 잇는다.
 
@@ -136,6 +141,8 @@ Codex 준비는 관리 실행과 같은 실행 파일(연동의 Codex 호스트 
 3. 소유·세대 대조(§10) → 실행·인계 재조정 → 처리 → `accepted`(응답 포함) 또는 `rejected`로 기록하고 `command.accepted`·`command.rejected` 이벤트를 남긴다.
 
 `submit`은 같은 잠금 안에서 다음을 함께 확인한 뒤에만 실행을 접수한다: 실행 중인 실행 없음(`busy`), 지식 참조의 꼴·수락 여부(§11), `expect`(`stateVersion`·`work`·`attempt` — 다르면 `stale-state`), 작업 임대(다른 세션이면 `busy` — 끝난 master 실행의 세션이 쥔 임대만 푼다), 작업 연결(사람이 연 작업이면 `not-enabled`, 다른 임무·작업이면 `conflict`), 재개 판정(`no-work`·`ready`·`replan-required`만 시작 — `knowledge-blocked`는 `invalid-state`로 거부하고 `knowledge` 명령으로 회복한다, continue 는 자기 시도 실행 중 대기도 받는다. master 위임 판단이 수정 요청으로 닫은 확인 요청을 다시 준비할 자리 — `needs-human`·`reapproval-required`의 요구 확정·계획·반영 확인이고 같은 동작의 마지막 동의가 위임 수정 요청이다 — 는 그 동의를 준비한 세션의 continue 만 받는다. 사람이 낸 수정 요청은 사람 경로로 남는다. 그 밖의 사람 판단 대기·한도·관측 불가는 `invalid-state`). 접수하면 프롬프트·실행 기록을 `accepted`로 쓰고 감독 프로세스를 띄운다. 감독이 시작하지 못하고 끝나도 기록은 남아 재조정이 `abandoned`로 닫는다.
+
+`task-branch`는 재전송도 소유·세대를 먼저 확인한다. 기록이 `received`에 머물면 작업 근거와 현재 ref가 일치할 때만 성공 응답을 복원한다. 다르면 쓰지 않고 거부한다. master는 응답 후 실제 ref를 다시 확인한다.
 
 응답을 잃은 master 는 같은 `commandId`로 다시 보내거나 `command`로 처리 상태를 묻는다. 둘 다 실행을 두 번 만들지 않는다. 명령 기록 파일은 commandId의 SHA-256 이름을 쓰고 읽을 때 원래 ID를 재대조한다.
 

@@ -24,6 +24,7 @@ import { stateView, type StateJson } from "../stateView";
 import { consentsView, decideConsent, answerQuestions, questionsView } from "./delegation";
 import { acceptHandover, abortHandover, advanceHandover, requestHandover } from "./handover";
 import { liveness } from "./processes";
+import { taskBranch } from "./taskBranch";
 import type { KnowledgeHandoff } from "../plugins/protocol";
 import {
   ACTIVE_RUN_STATES, COMMAND_TYPES, ControlError, DECISION_CATEGORIES, DELEGABLE_ACTIONS, ERROR_CODES, EVENT_TYPES, executionMain, HUMAN_ONLY_ACTIONS,
@@ -414,6 +415,7 @@ function dispatch(root: string, binding: Binding, owner: Owner, request: Request
   const payload = request.payload ?? {};
   const ctx = { controller: owner.controller, generation: owner.generation, commandId: request.commandId ?? "" };
   switch (request.type) {
+    case "task-branch": return taskBranch(root, payload, owner.controller);
     case "submit": {
       const mode = payload.mode === "continue" ? "continue" : payload.mode === "start" || payload.mode === undefined ? "start" : undefined;
       if (!mode) throw new ControlError("invalid-request", "mode 는 start 또는 continue 입니다");
@@ -617,11 +619,24 @@ export function call(root: string, text: string): ResponseEnvelope {
       return envelope(type, { result: read(root, binding, request) }, root);
     }
     return withLock(root, CONTROL_LOCK, () => {
+      if (type === "task-branch") {
+        const current = readBinding(root), owner = readOwner(root);
+        if (!current || !owner) throw new ControlError("not-enabled", "연동이 해제됐습니다");
+        authenticate(current, request);
+        fence(owner, request);
+      }
       const existing = readCommand(root, request.commandId!);
       const hash = requestHash(request);
       if (existing) {
         if (existing.requestHash !== hash) {
           return envelope(type, { ok: false, commandId: request.commandId, error: { code: "conflict", message: `commandId ${request.commandId} 는 다른 내용으로 이미 받았습니다 — 실행하지 않습니다`, detail: { type: existing.type, status: existing.status } } }, root);
+        }
+        if (existing.status === "received" && type === "task-branch") {
+          // ref 변경과 응답 저장 사이 중단은 현재 ref로만 확인한다. 과거 요청을 다시 적용하지 않는다.
+          const result = taskBranch(root, request.payload ?? {}, controller, true);
+          const response = envelope(type, { commandId: existing.commandId, result }, root);
+          writeCommand(root, { ...existing, status: "accepted", response });
+          return { ...response, replayed: true };
         }
         if (existing.status === "received") return interrupted(root, existing);
         return { ...(existing.response as ResponseEnvelope), replayed: true };
@@ -630,6 +645,7 @@ export function call(root: string, text: string): ResponseEnvelope {
       if (!owner) throw new ControlError("not-enabled", "연동 소유 기록(owner.json)이 없습니다 — 사람이 code-agent master enable 로 다시 켭니다");
       let response: ResponseEnvelope;
       let runId: string | undefined;
+      let branchApplied = false;
       // 처리 전에 받은 사실을 먼저 남긴다 — 처리 도중 끊기면 같은 commandId 의 재전송이 다시 실행하지 않고 실제 결과를 대조한다
       writeCommand(root, { commandId: request.commandId!, type, controller, generation: request.generation, requestHash: hash, receivedAt: new Date().toISOString(), status: "received", response: null });
       try {
@@ -639,12 +655,15 @@ export function call(root: string, text: string): ResponseEnvelope {
         const current = readOwner(root) ?? owner;
         fence(current, request);
         const result = dispatch(root, binding, current, request);
+        branchApplied = type === "task-branch";
         runId = plain(result) && typeof result.runId === "string" ? result.runId : undefined;
         touchOwner(root);
         emit(root, "command.accepted", { commandId: request.commandId, ...(runId ? { runId } : {}), data: { type } });
         response = envelope(type, { commandId: request.commandId, result }, root);
         writeCommand(root, { commandId: request.commandId!, type, controller, generation: request.generation, requestHash: hash, receivedAt: response.at, status: "accepted", response, ...(runId ? { runId } : {}) });
       } catch (error) {
+        // ref 변경 이후의 기록 오류는 거절로 덮지 않는다. received 재전송에서 실제 ref를 확인한다.
+        if (branchApplied) throw error;
         response = envelope(type, { ok: false, commandId: request.commandId, error: errorOf(error) }, root);
         writeCommand(root, { commandId: request.commandId!, type, controller, generation: request.generation, requestHash: hash, receivedAt: response.at, status: "rejected", response });
         emit(root, "command.rejected", { commandId: request.commandId, data: { type, code: response.error!.code } });

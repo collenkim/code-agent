@@ -1057,6 +1057,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 
 ## 10. 검증 근거
 
+[TASK 브랜치 검증](reviews/2026-12-14-task-branch.md)은 `master/protocol.ts`에서 공지하고 `master/control.ts`가 `master/taskBranch.ts`로 전달하는 [인계 후 브랜치 명령](master-control.md#4-명령)의 Git 검사와 통합 검증 범위를 기록한다.
+
 [외부 계획 critic 검증](reviews/2026-12-02-planning-critic-validation.md)은 실제 review CLI·합성 호스트의 기준별 근거·지적·질문·현재 입력/CAS·복구와 교차 검토 호스트 경계를 기록한다.
 
 [외부 계획 실행·수신 검증](reviews/2026-12-01-planning-worker-validation.md)은 실제 planning CLI·합성 호스트의 배정·문서 저장·질문·CAS·중단 복구와 native hook 분리를 기록한다.

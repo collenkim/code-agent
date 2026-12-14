@@ -18,7 +18,7 @@ export const OPEN_TYPES = ["hello", "pair.challenge", "pair"] as const;
 /** 읽기 전용 요청 — commandId 가 없어도 되고 기록하지 않는다 */
 export const READ_TYPES = ["snapshot", "events", "heartbeat", "command", "questions", "consents", "result", "grants", "interactions", "interaction", "interaction.result"] as const;
 /** 상태를 바꾸는 요청 — commandId 가 필요하고 같은 ID 의 재전송은 기록된 응답을 그대로 돌려준다 */
-export const MUTATING_TYPES = ["submit", "pause", "cancel", "resume", "decide", "answer", "handover", "reconcile", "policy", "revoke", "interaction.respond", "knowledge"] as const;
+export const MUTATING_TYPES = ["submit", "pause", "cancel", "resume", "decide", "answer", "handover", "reconcile", "policy", "revoke", "interaction.respond", "knowledge", "task-branch"] as const;
 export const COMMAND_TYPES = [...OPEN_TYPES, ...READ_TYPES, ...MUTATING_TYPES] as const;
 export type CommandType = (typeof COMMAND_TYPES)[number];
 
