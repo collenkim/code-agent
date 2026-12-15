@@ -236,6 +236,8 @@ flowchart TD
 
 동의 적용의 스냅샷 대조는 저장소 안 캐시를 사용하지 않는다. 준비 이후의 변경 여부는 파일 바이트를 전부 다시 읽어 확인한다.
 
+`deliver`를 다시 준비하면 새 요청을 발행한 뒤 동의·질문 잠금 순서로 재확인한다. 같은 작업·호스트·준비 세션과 동일한 동작, Git HEAD·브랜치가 일치하고 `10-pr.md`의 해시가 달라진 이전 미응답 요청만 대상 변경으로 닫는다. 새 스냅샷이 현재 원본과 일치해야 한다. 관찰·위임·대시보드 응답이 시작된 요청은 유지한다. 기록은 보존하고 새 동의는 별도로 받는다.
+
 | action | 제목 | 준비(`preview`) | 적용(`applyLocked`) | 사람의 직접 CLI 대체 |
 |---|---|---|---|---|
 | setup | 초기 설정 확정 | `confirmDoc(all)`과 `setupBaseline`의 확인 문구 | 둘을 차례로 실행 | `confirm doc all` + `setup baseline` |
@@ -340,6 +342,8 @@ sequenceDiagram
 | `apply` | consent-apply-failed | failed | `applying` 잔존, 앞선 확인을 하나 이상 통과한 뒤의 화면 불일치, 도메인 함수 실패 | 상태 확인 뒤 새로 준비 |
 
 ### 4.3 업무 질문 답 관찰 (`answers.ts`)
+
+master가 업무 답을 기록하면 답의 출처를 대조한 뒤 기존 질문 문서의 미응답 대기를 동기화한다. 답이 없는 질문은 계속 대기하며, 동기화 오류가 나면 `interaction list`로 확인한다. 이미 기록한 답을 재전송하지 않는다.
 
 Post의 업무 답 원장은 영속 질문 상태 갱신과 별도로 먼저 기록한다. 영속 갱신 실패를 답을 받지 못한 것으로 처리하지 않으며, 질문 세션·호출·본문의 기존 관찰 조건은 그대로 검사한다.
 
@@ -1056,6 +1060,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+[반영 문서 교체와 업무 답 동기화](reviews/2026-12-15-consent-recovery.md)는 같은 세션의 이전 요청과 응답 중인 요청을 구분한 임시 저장소 시험을 기록한다.
 
 [TASK 브랜치 검증](reviews/2026-12-14-task-branch.md)은 `master/protocol.ts`에서 공지하고 `master/control.ts`가 `master/taskBranch.ts`로 전달하는 [인계 후 브랜치 명령](master-control.md#4-명령)의 Git 검사와 통합 검증 범위를 기록한다.
 

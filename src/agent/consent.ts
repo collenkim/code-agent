@@ -15,10 +15,10 @@ import { changedPaths } from "./tree";
 import { baselineFiles, setupBaseline } from "./bootstrap";
 import { docPaths } from "./docs";
 import { confirmDoc } from "./docsCommands";
-import { deliver, deliveryPaths, isDeliveryExcluded, knowledgeChoices } from "./deliver";
+import { PR_DOC_FILE, deliver, deliveryPaths, isDeliveryExcluded, knowledgeChoices } from "./deliver";
 import { approveLogBasis } from "./validate";
 import { knowledgePrune, pruneCandidates } from "./knowledgeCommands";
-import { findRepoRoot, loadActive, STATE_DIR } from "./layout";
+import { findRepoRoot, loadActive, STATE_DIR, workDocsDir } from "./layout";
 import { noteHookOutput } from "./hookLog";
 import { acquireLock, type LockMessages } from "./lock";
 import { modelsTable, setModel, validateModelChange, workInProgress } from "./models";
@@ -609,7 +609,48 @@ export function prepareConsent(root: string, raw: unknown, options: { binding?: 
   recordEvent(root, { type: "consent.requested", ...(prepared.workId ? { workId: prepared.workId } : {}), ...(options.binding ? { host: options.binding.host, session: options.binding.id } : {}),
     detail: { consent: prepared.id, action: prepared.action.action } });
   (require("./interactionSources") as typeof import("./interactionSources")).publishConsentInteraction(root, prepared);
+  if (prepared.action.action === "deliver" && prepared.preparedSession && prepared.workId) {
+    try { closeReplacedDelivery(root, prepared, prepared.workId, prepared.preparedSession); }
+    catch { process.stderr.write("code-agent: 새 반영 요청을 발행했습니다. 이전 동의의 대상 변경 여부를 확인하세요.\n"); }
+  }
   return output;
+}
+
+// 새 요청 발행 후에도 같은 커서·문서인지 원본 바이트로 대조한다. 응답 경로와 같은 잠금 순서를 쓴다.
+function closeReplacedDelivery(root: string, next: ConsentRecord, workId: string, session: NonNullable<ConsentRecord["preparedSession"]>): void {
+  const doc = workDocsDir(workId) + "/" + PR_DOC_FILE;
+  const candidates = Object.entries(readConsentIndex(root)?.open ?? {}).filter(([id, item]) =>
+    id !== next.id && item.action === "deliver" && item.session === session.id && item.status === "pending");
+  if (!candidates.length) return;
+  withConsentLock(root, () => {
+    if (currentWorkId(root) !== workId || loadConsent(root, next.id).status !== "pending") return;
+    const now = inspectConsentSnapshot(root, next.action);
+    if (now.hash !== next.snapshot || !now.entries.files[doc]) return;
+    const { mutateInteractions, bumpInteraction } = require("./interactions") as typeof import("./interactions");
+    mutateInteractions(root, state => {
+      const requests = Object.values(state.requests).filter(r => r.origin.type === "consent");
+      if (!requests.some(r => r.origin.id === next.id && r.status === "pending" && !r.response)) return;
+      for (const [id] of candidates) {
+        const old = loadConsent(root, id);
+        if (old.status !== "pending" || old.binding || old.observed?.length || old.delegation || old.dashboardHuman ||
+            old.sessionId || old.seenToolIds?.length || old.workId !== workId || old.preparedSession?.id !== session.id ||
+            old.preparedSession.host !== session.host || !isDeepStrictEqual(old.action, next.action) ||
+            !old.snapshotEntries?.files[doc] || old.snapshotEntries.files[doc] === now.entries.files[doc] ||
+            !(Date.parse(old.createdAt) < Date.parse(next.createdAt)) ||
+            old.snapshotEntries.state["Git HEAD"] !== now.entries.state["Git HEAD"] ||
+            old.snapshotEntries.state["Git 브랜치"] !== now.entries.state["Git 브랜치"]) continue;
+        const linked = requests.filter(r => r.origin.id === id);
+        if (!linked.length || linked.some(r => r.response || r.status !== "pending")) continue;
+        const changes = snapshotChanges(old, now);
+        if (!changes) continue;
+        const detail = "반영 문서 변경 후 새 요청 " + next.id + " 발행 — 확인 대상 변경: " + changes.text;
+        discard(root, old, "target", detail);
+        for (const r of linked) {
+          r.status = "superseded"; r.unavailableReason = detail; bumpInteraction(state, r);
+        }
+      }
+    });
+  });
 }
 function currentWorkId(root: string): string | undefined {
   try { return loadActive(root)?.id ?? loadRequestSession(root)?.id; } catch { return undefined; }

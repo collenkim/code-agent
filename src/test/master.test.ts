@@ -14,7 +14,9 @@ import { CONSENT_ACTIONS, loadConsent, observeConsent, prepareConsent } from "..
 import { consentReceipts } from "../agent/consentReceipts";
 import { decide as guardTool } from "../agent/hook";
 import { init } from "../agent/init";
-import { questionsFile } from "../agent/layout";
+import { currentInteractions } from "../agent/interactions";
+import { synchronizeInteractions } from "../agent/interactionSources";
+import { saveActive, questionsFile } from "../agent/layout";
 import { LEASE_FILE } from "../agent/lease";
 import { acquireLock } from "../agent/lock";
 import { masterEnable, masterGrant, masterRevoke, grantOf } from "../agent/master/admin";
@@ -386,6 +388,10 @@ describe("위임 판단 — 업무 질문 답", () => {
     writeFileSync(join(root, ".code-agent/work/W-9/answers.jsonl"), `${JSON.stringify({ type: "start", at: new Date().toISOString(), version: 1, intake: [] })}\n`);
     writeFileSync(join(root, questionsFile("W-9")), "## Q1 · 형식\n날짜 형식?\nA. ISO\nB. 로컬\n[Answer]:\n[Status]: pending\n\n## Q2 · 범위\n삭제도 하나?\n[Answer]:\n");
     grant({ id: "g-ans", controller: "m1", works: ["W-9"], actions: ["answer"], paths: [], ttlHours: 1, maxUses: 5 });
+    saveActive(root, { id: "W-9", spec: "doc/work/W-9/requirement.md", target: "fixture", phase: "plan" });
+    synchronizeInteractions(root);
+    const pending = () => currentInteractions(root).requests.filter(r => r.origin.type === "questions" && r.status === "pending").flatMap(r => r.questions.map(q => q.questionId));
+    assert.deepEqual(pending(), ["Q1", "Q2"]);
     const questions = send(token, "questions", { workId: "W-9" }).result;
     assert.equal(questions.questions.length, 2);
     const critical = send(token, "answer", { workId: "W-9", decisionId: "a-0", grantId: "g-ans", actor: "ai", category: "critical", reason: "r", evidence: ["e"], questionsHash: questions.questionsHash, answers: [{ q: "Q2", answer: "예" }] }, { commandId: cid() });
@@ -394,6 +400,7 @@ describe("위임 판단 — 업무 질문 답", () => {
       questionsHash: questions.questionsHash, answers: [{ q: "Q1", answer: "A" }] }, { commandId: cid() });
     assert.equal(ai.ok, true, JSON.stringify(ai.error));
     assert.equal(ai.result.questions[0].source, "delegated");
+    assert.deepEqual(pending(), ["Q2"]);
     const stale = send(token, "answer", { workId: "W-9", decisionId: "a-2", grantId: "g-ans", actor: "human", reason: "사람이 master 에서 답했다", questionsHash: questions.questionsHash, answers: [{ q: "Q2", answer: "아니오" }] }, { commandId: cid() });
     assert.equal(stale.error?.code, "stale-state", "질문 문서가 바뀌었다");
     const fresh = send(token, "questions", { workId: "W-9" }).result;
@@ -406,6 +413,7 @@ describe("위임 판단 — 업무 질문 답", () => {
     const sources = answerSources(root, "W-9", parsed);
     assert.equal(sources.get("Q1"), "delegated");
     assert.equal(sources.get("Q2"), "relayed");
+    assert.deepEqual(pending(), []);
     assert.equal(send(token, "answer", { workId: "W-9", decisionId: "a-4", grantId: "g-ans", actor: "ai", category: "routine", reason: "r", evidence: ["e"],
       questionsHash: send(token, "questions", { workId: "W-9" }).result.questionsHash, answers: [{ q: "Q1", answer: "B" }] }, { commandId: cid() }).error?.code, "conflict", "이미 답한 질문은 고치지 않는다");
   });

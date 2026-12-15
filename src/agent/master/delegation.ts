@@ -237,6 +237,13 @@ export function answerQuestions(root: string, ctx: DelegationContext, payload: R
   appendDecisionRow(root, { type: "decision-result", at: new Date().toISOString(), decisionId, state: "applied", detail: items.map((item) => `${item.q}:${sources.get(item.q)}`).join(" ") });
   emit(root, "answer.recorded", { commandId: ctx.commandId, data: { decisionId, workId, actor, questions: items.map((item) => ({ q: item.q, source: sources.get(item.q) })) } });
   try { observeProgress(root); } catch { /* 관찰은 보조다 */ }
+  // 답과 출처가 기록된 뒤에만 같은 문서에서 발행한 대기를 대조한다. 동기화 실패로 답을 재전송하지 않는다.
+  try {
+    const { currentInteractions } = require("../interactions") as typeof import("../interactions");
+    if (currentInteractions(root).requests.some(r => r.origin.type === "questions" && r.origin.id === workId && !r.response && ["pending", "deferred"].includes(r.status))) {
+      (require("../interactionSources") as typeof import("../interactionSources")).synchronizeInteractions(root);
+    }
+  } catch { process.stderr.write("code-agent: 업무 답은 저장했습니다. interaction list로 남은 질문 대기를 확인하세요.\n"); }
   return { decisionId, workId, actor, questions: items.map((item) => ({ q: item.q, source: sources.get(item.q) ?? "legacy" })) };
 }
 

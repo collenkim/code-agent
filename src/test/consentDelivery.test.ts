@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { applyConsent } from "../agent/consent";
+import { currentInteractions } from "../agent/interactions";
+import { applyConsent, loadConsent, observeConsent, prepareConsent } from "../agent/consent";
 import { deliveryPaths } from "../agent/deliver";
 import { loadActive } from "../agent/layout";
 import { loadWork } from "../agent/work";
-import { CONSENT_WORK_ID, DEFER_CONSENT, confirmationText, gitFixture, observeConsentFixture, prepareConsentFixture, prepareDeliveryFixture, writeFixture } from "./consentFixture";
+import { CONSENT_WORK_ID, DEFER_CONSENT, confirmationText, consentEvent, gitFixture, observeConsentFixture, prepareConsentFixture, prepareDeliveryFixture, writeFixture } from "./consentFixture";
 import { root } from "./consentLifecycleFixture";
 
 import "./consentLifecycleFixture";
@@ -76,4 +77,27 @@ test("deliver: cancellation and changed code preserve HEAD, index and active wor
   assert.equal(gitFixture(root, "diff", "--cached", "--binary"), index);
   assert.equal(loadActive(root)?.phase, "deliver");
   assert.ok(existsSync(join(root, `doc/work/${CONSENT_WORK_ID}/10-pr.md`)));
+});
+
+test("deliver: 같은 세션의 반영 문서 교체만 이전 미응답 동의를 닫는다", async () => {
+  await prepareDeliveryFixture(root);
+  const head = gitFixture(root, "rev-parse", "HEAD");
+  const prepare = (id: string) => JSON.parse(prepareConsent(root, { action: "deliver" }, { binding: { id, host: "claude" } })).id as string;
+  const other = prepare("other"), first = prepare("owner"), same = prepare("owner");
+  const observing = JSON.parse(prepareConsent(root, { action: "deliver" }, { binding: { id: "owner", host: "claude" } }));
+  observeConsent(consentEvent({ ...observing, root, sessionId: "owner", toolUseId: "in-progress" }, "PreToolUse"));
+  assert.ok(loadConsent(root, observing.id).binding);
+  assert.equal(loadConsent(root, first).status, "pending");
+  const doc = `doc/work/${CONSENT_WORK_ID}/10-pr.md`;
+  writeFixture(root, doc, readFileSync(join(root, doc), "utf8").replace("함수 호출", "함수 호출과 결과 기록 대조"));
+  const latest = prepare("owner");
+  const requests = currentInteractions(root).requests;
+  for (const id of [first, same]) {
+    assert.equal(loadConsent(root, id).failure?.kind, "target");
+    assert.equal(requests.find(r => r.origin.id === id)?.status, "superseded");
+    assert.throws(() => applyConsent(root, id));
+  }
+  assert.ok(loadConsent(root, observing.id).binding);
+  for (const id of [latest, other, observing.id]) assert.equal(loadConsent(root, id).status, "pending");
+  assert.equal(gitFixture(root, "rev-parse", "HEAD"), head);
 });
