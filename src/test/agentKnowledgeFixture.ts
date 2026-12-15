@@ -332,6 +332,8 @@ export function capabilitiesJson(spec: CapabilitiesSpec = {}): Record<string, un
       : {
           rankers: [
             { name: "legacy", version: "keyword-legacy-1", default: true, parameters: null },
+            { name: "vector", version: "char-cosine-1", default: false, parameters: null },
+            { name: "hybrid", version: "bm25-char-cosine-1", default: false, parameters: { k1: 1.2, b: 0.75, fieldWeights: { key_aliases: 4, title: 3, headings: 2, body: 1 } } },
             { name: "bm25", version: "keyword-bm25-2", default: false, parameters: { k1: 1.2, b: 0.75, fieldWeights: { key_aliases: 4, title: 3, headings: 2, body: 1 } } },
           ],
         }),
@@ -341,7 +343,7 @@ export function capabilitiesJson(spec: CapabilitiesSpec = {}): Record<string, un
     leases: { ttlSeconds: { default: 86400, min: 60, max: 2592000 }, maxLive: 1024 },
     verify: { maxReferences: 256 },
     profiles: { master: { configHash: "261914e09142754391befb64a835a91f3c94e41ec766e1c2337b0231ceebdf2c" }, code: { configHash: FAKE_CONFIG_HASH } },
-    vector: { implemented: false, state: "not-implemented" },
+    vector: { implemented: true, state: "local" },
   };
 }
 
@@ -505,7 +507,7 @@ export function searchV2Json(spec: SearchV2Spec = {}): Record<string, unknown> {
     index: indexV2Of(spec.generation ?? FAKE_GENERATION, spec.indexId === undefined ? FAKE_INDEX_ID : spec.indexId, spec.commit ?? FAKE_COMMIT, spec.sources),
     retrieval: {
       mode: "keyword",
-      vector: { enabled: false, state: "not-implemented" },
+      vector: { enabled: false, state: "disabled" },
       directCount: kept.direct,
       outcome,
       ranker: { name: ranker, version: ranker === "bm25" ? "keyword-bm25-2" : "keyword-legacy-1" },

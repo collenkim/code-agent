@@ -612,7 +612,7 @@ agent-knowledge 도 그 폴더를 작업 위치로 돈다. 기본 위치는 키 
 | `command` | agent-knowledge 를 실행하는 argv 접두(1개 이상). 셸 없이 실행한다(Windows `.cmd`·`.bat` 은 cmd.exe 로 한 줄). 첫 낱말이 이름뿐이면 **PATH 에서만** 찾고, 경로를 적었으면 설정 파일 폴더 기준이다 |
 | `projects` | `[{root, project, sources?, retrieval?}]` 1개 이상. `root` 는 저장소 루트, `project`·`sources` 는 agent-knowledge 의 프로젝트·원본 ID(`^[a-z0-9][a-z0-9._-]{0,63}$`). `sources` 를 적으면 그 원본의 항목만 쓴다. 같은 `root` 를 두 번 적으면 형식 오류다 |
 | `responseVersion` | 선택 — 생산자 응답 형식. `auto`(기본, 협의) · `1`(형식 1만 — `capabilities` 도 부르지 않는다) · `2`(형식 2만 — 쓸 수 없으면 `response-version-unavailable` 로 실패). 인계 형식(master `knowledge.version`)과 다른 번호다 |
-| `retrieval` | 선택 — `{ranker?: "legacy" \| "bm25", segments?: boolean}`. 최상위 값 위에 `projects[].retrieval` 을 키마다 덮는다. 적지 않으면 보내지 않아 생산자 기본(legacy·분할 없음)이다 — 전역 기본을 바꾸지 않는다. 형식 2 이고 생산자가 `capabilities` 로 알린 것만 싣고, 못 실은 기본값 밖의 값은 진단 `featuresDropped` 에 남긴다 |
+| `retrieval` | 선택 — `{ranker?: "legacy" \| "bm25" \| "vector" \| "hybrid", segments?: boolean}`. 최상위 값 위에 `projects[].retrieval` 을 키마다 덮는다. 적지 않으면 보내지 않아 생산자 기본(legacy·분할 없음)이다 — 전역 기본을 바꾸지 않는다. `vector`는 로컬 문자 유사도, `hybrid`는 이 점수와 BM25의 평균을 사용한다. 두 방식 모두 게시 색인에서 검색하고 미커밋 미리보기는 인계하지 않는다. 형식 2 이고 생산자가 `capabilities` 로 알린 것만 싣고, 못 실은 기본값 밖의 값은 진단 `featuresDropped` 에 남긴다 |
 | `sourcesConfig` · `retrievalConfig` · `db` | 선택 — 각각 agent-knowledge 의 `--config`·`--retrieval-config`·`--db` 로 간다 |
 | `limits` | 선택 — 아래 표. 적지 않은 키는 기본값 |
 

@@ -61,4 +61,4 @@ agent-review의 `prepare-dispatch` → `execute` → `prepare-execution-acceptan
 
 blocking 지적은 기존 계획 게이트를 막고 advisory는 권고로 남긴다. needs-context는 코드가 질문 번호·Origin을 부여해 needs-input으로 저장하며 함께 온 지적도 보존한다. 필수 자료 부족은 모델 호출 없이 질문으로 받는다. 질문 반영 중 실패하면 같은 영수증으로 복구한다. no-findings는 검토 완료일 뿐 승인 권한이 아니다.
 
-02 영향 분석·교차 검토·계획 제출·사람 승인·단계 이동은 기존 절차를 따른다. 실제 모델 품질과 운영 중 강제 종료·전원 장애는 [critic 검증 기록](reviews/2026-12-02-planning-critic-validation.md)의 NOT_RUN 범위다.
+02 영향 분석·교차 검토·계획 제출·사람 승인·단계 이동은 기존 절차를 따른다. [작성 워커의 합성 사례](reviews/2026-12-15-integration.md)는 실제 모델로 확인했다. 독립 critic의 실제 모델 품질과 운영 중 강제 종료·전원 장애는 [critic 검증 기록](reviews/2026-12-02-planning-critic-validation.md)의 NOT_RUN 범위다.

@@ -479,6 +479,7 @@ npm test
 | [대시보드 질문·동의 연동](doc/dashboard-interactions.md) | 전체 단계 영속 질문, 추천·직접 입력, 별도 사람 채널 API와 같은 세션 재개 |
 | [요구사항 규격](doc/requirement.md) | 원문 대조, 접수 데이터, 확정·반려 |
 | [설계](doc/design.md) | 단계 전환, 변경 경계, 승인·증거 모델, 문서 모델, 외부 실행기와의 경계 |
+| [검색과 워커 검증](doc/reviews/2026-12-15-integration.md) | 프로젝트별 로컬 벡터·혼합 검색 선택, 계획·리뷰 워커와 호스트 인계의 확인 범위 |
 | [플러그인](doc/plugins.md) | 선택적으로 연결하는 외부 도구 — 명령 어댑터 계약, agent-knowledge 지식 검색 연결(비교만·사용) |
 | [최신 검증](doc/reviews/README.md) | 시험 결과·실행 조건·검증 한계 |
 

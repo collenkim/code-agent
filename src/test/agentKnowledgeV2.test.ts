@@ -248,6 +248,12 @@ describe("agent-knowledge 어댑터 형식 2 — 검색 요청", () => {
     call();
     const tuned = bodies("search")[0];
     assert.equal(tuned.ranker, "bm25");
+    for (const ranker of ["vector", "hybrid"]) {
+      writeConfig({ retrieval: { ranker: "legacy" }, projects: [{ root: repo, project: FAKE_PROJECT, retrieval: { ranker } }] });
+      fake.reset();
+      call();
+      assert.equal(bodies("search")[0].ranker, ranker);
+    }
     assert.equal(tuned.segments, false);
     assert.deepEqual(tuned.budget, { maxItems: 20, maxResponseBytes: 4096 }, "예산 하한 4096");
 
@@ -691,7 +697,7 @@ describe("agent-knowledge 어댑터 형식 2 — 자식 환경·전체 마감·d
     assert.ok(tuned.ok);
     assert.equal(tuned.config.responseVersion, 2);
     assert.deepEqual(tuned.config.projects[0].retrieval, { ranker: "bm25", segments: true });
-    for (const bad of [{ responseVersion: 3 }, { responseVersion: "2" }, { retrieval: { ranker: "vector" } }, { retrieval: { segments: "yes" } }, { retrieval: { extra: 1 } }]) {
+    for (const bad of [{ responseVersion: 3 }, { responseVersion: "2" }, { retrieval: { ranker: "unknown-ranker" } }, { retrieval: { segments: "yes" } }, { retrieval: { extra: 1 } }]) {
       writeConfig(bad);
       const result = loadAdapterConfig(configPath);
       assert.ok(!result.ok, JSON.stringify(bad));

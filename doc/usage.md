@@ -1387,7 +1387,7 @@ Git 저장소에서는 추적 파일과 무시되지 않은 새 파일을 검사
 
 1. agent-knowledge 로 문서를 색인해 둔다(사람 — code-agent 는 색인하지 않는다).
 2. 어댑터 설정 `~/.code-agent/agent-knowledge.json` 을 만든다 — `schemaVersion: 1`, agent-knowledge 실행 argv `command`, 저장소 루트와
-   agent-knowledge 프로젝트의 대응 `projects`, 필요하면 `sourcesConfig`·`retrievalConfig`·`db`·`limits`. 다른 자리에 두려면 절대 경로를
+   agent-knowledge 프로젝트의 대응 `projects`, 필요하면 `sourcesConfig`·`retrievalConfig`·`db`·`limits`. [검색 설정](plugins.md#103-설정등록제거)의 `projects[].retrieval.ranker`로 형식 2의 순위 방식을 선택한다. 다른 자리에 두려면 절대 경로를
    `--config <파일>` 이나 `CODE_AGENT_KNOWLEDGE_CONFIG` 로 준다.
 3. 등록한다 — 같은 세션에서는 `{"action":"plugin-add","name":"agent-knowledge","command":"code-agent plugin agent-knowledge","slots":"context.docs"}`,
    직접 TTY 에서는 `code-agent plugin add agent-knowledge --command "code-agent plugin agent-knowledge" --slots context.docs`.

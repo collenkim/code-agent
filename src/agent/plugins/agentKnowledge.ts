@@ -92,7 +92,7 @@ const AK_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** 순위 방식·조각 점수 — 생산자 기본(legacy·조각 없음)을 바꾸는 것은 설정에 적은 프로젝트뿐이다 */
 const RETRIEVAL_SCHEMA = z.strictObject({
-  ranker: z.enum(["legacy", "bm25"]).optional(),
+  ranker: z.enum(["legacy", "bm25", "vector", "hybrid"]).optional(),
   segments: z.boolean().optional(),
 });
 export type RetrievalOptions = z.infer<typeof RETRIEVAL_SCHEMA>;
@@ -1124,9 +1124,9 @@ function negotiate(ctx: Context, wire: Wire): Failure | undefined {
 }
 
 /** 형식 2 요청에 싣는 순위 방식·조각 점수 — 설정에 적고 생산자가 알린 것만. 못 싣는 기본값 밖의 값은 featuresDropped 에 남긴다 */
-function requestFeatures(wire: Wire): { ranker?: "legacy" | "bm25"; segments?: boolean } {
+function requestFeatures(wire: Wire): { ranker?: RetrievalOptions["ranker"]; segments?: boolean } {
   const { ranker, segments } = wire.retrieval;
-  const out: { ranker?: "legacy" | "bm25"; segments?: boolean } = {};
+  const out: { ranker?: RetrievalOptions["ranker"]; segments?: boolean } = {};
   if (ranker !== undefined) {
     if (wire.v2?.rankers.includes(ranker)) out.ranker = ranker;
     else if (ranker !== "legacy") wire.featuresDropped.add("ranker");
@@ -1486,7 +1486,7 @@ function searchDocsV2(ctx: Context, wire: Wire, input: RunInput, scope: Scope): 
       (group === "mandatory" ? dropped.mandatory : dropped.linked).add(id);
       continue;
     }
-    const reasons = DIRECT_REASONS.filter((reason) => selection.data.reasons.includes(reason));
+    const reasons = [...DIRECT_REASONS, "vector-match", "hybrid-match"].filter((reason) => selection.data.reasons.includes(reason));
     direct.push({ raw, rank: selection.data.directRank ?? selection.data.rank ?? order + 1, order, reasons });
   }
   direct.sort((a, b) => a.rank - b.rank || a.order - b.order);

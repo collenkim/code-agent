@@ -230,15 +230,17 @@ describe("agent-knowledge 어댑터 — 실제 CLI(형식 2) 왕복", { skip: AV
     assert.ok(verified.ok, JSON.stringify(verified));
   });
 
-  test("AR3. 순위 방식 bm25·조각 점수 — 요청에 실리고, 조각 결과의 참조는 조각 범위로 호스트 검증을 지나며 인계해도 확인된다", () => {
-    writeConfig({ retrieval: { ranker: "bm25", segments: true } });
+  for (const [ranker, version] of [["bm25", "keyword-bm25-2"], ["vector", "char-cosine-1"], ["hybrid", "bm25-char-cosine-1"]] as const)
+  test(`AR3. 순위 방식 ${ranker}·조각 점수 — 요청에 실리고, 조각 결과의 참조는 조각 범위로 호스트 검증을 지나며 인계해도 확인된다`, () => {
+    writeConfig({ retrieval: { ranker, segments: true } });
     const reply = call(runInput({ requirements: [{ key: "R1", text: "환불 금액 계산 규칙과 배송비 수수료" }] }));
     assert.equal(reply.ok, true, reply.error);
     const diagnostics = reply.output!.diagnostics!;
-    assert.deepEqual(diagnostics.ranker, { name: "bm25", version: "keyword-bm25-2" });
+    assert.deepEqual(diagnostics.ranker, { name: ranker, version });
     assert.equal(diagnostics.segments, true);
     assert.equal(diagnostics.featuresDropped, undefined);
     const segmented = reply.output!.sections!.find((section) => typeof section.ref?.segmentId === "string");
+    assert.ok(reply.output!.sections!.some((section) => section.why.includes(ranker === "bm25" ? "keyword-match" : ranker + "-match")));
     assert.ok(segmented, JSON.stringify(reply.output!.sections!.map((section) => section.ref)));
     assert.ok(String(segmented.ref!.segmentId).startsWith(`${String(segmented.ref!.itemId)}#`));
     const verified = hostVerify(segmented);
