@@ -13,7 +13,7 @@ import { stripBlock } from "./blocks";
 import { storeDir } from "./plugins/store";
 import { grantScope, LIMITS, limitOf } from "./retryPolicy";
 import { captureReviewInput, workerHash } from "./reviewWorkerInput";
-import { workerInputsCurrent, type ReviewWorkerRecord, type WorkerDelivery, type WorkerResult } from "./reviewWorkerState";
+import { pendingReviewContext, workerInputsCurrent, type ReviewWorkerRecord, type WorkerDelivery, type WorkerResult } from "./reviewWorkerState";
 import { loadWork, type Work } from "./work";
 
 const ConfigSchema = z.strictObject({
@@ -207,10 +207,18 @@ export function runReviewWorker(repoRoot: string): string {
 export function reviewWorkerStatus(repoRoot: string): string {
   const work = loadWork(repoRoot);
   if (!work) return "진행 중인 작업이 없습니다.";
-  const record = [...(loadReview(repoRoot, work.active.id, work.active.target)?.rounds.at(-1)?.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
+  const round = loadReview(repoRoot, work.active.id, work.active.target)?.rounds.at(-1);
+  const record = [...(round?.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
+  const pending = round && pendingReviewContext(round);
   return record ? JSON.stringify({ dispatchId: record.dispatchId, projectId: record.request.projectId,
     status: record.status, result: record.result, references: record.references, error: record.error,
-    ...(record.status === "needs-context" ? { supplementalFile: "review-context-" + record.dispatchId + ".json" } : {}) }, null, 2) : "외부 리뷰 배정이 없습니다.";
+    ...(pending ? {
+      supplementalFile: "review-context-" + pending.dispatchId + ".json",
+      pendingContext: { dispatchId: pending.dispatchId, projectId: pending.request.projectId,
+        questions: pending.result?.questions, criteria: pending.references?.questions },
+      guidance: record.status === "running" ? "추가 근거를 검토하고 있습니다. 현재 배정의 종료를 확인하세요."
+        : "사용자가 pendingContext의 질문 ID에 맞춰 개인 설정 폴더의 supplementalFile에 Git 추적 파일을 지정한 뒤 code-agent review worker 로 재검토하세요.",
+    } : {}) }, null, 2) : "외부 리뷰 배정이 없습니다.";
 }
 export function settleReviewWorker(repoRoot: string, action: "cancel" | "recover", dispatchId: string): string {
   const work = loadWork(repoRoot);

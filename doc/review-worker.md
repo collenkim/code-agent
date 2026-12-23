@@ -4,6 +4,8 @@ code-agent가 현재 review 회차를 agent-review에 배정하고 결과를 기
 
 ## 설정과 실행
 
+보충 자료를 제출한 재시도가 실패해도 `review worker status`의 최상위 배정 ID와 오류는 최신 시도를 가리킨다. `pendingContext`의 배정·프로젝트 ID, 질문과 기준은 같은 회차의 미해결 요청을 가리킨다. 사용자 설정에는 이 요청의 `supplementalFile`과 질문 ID를 사용한다. 후속 리뷰가 수신되면 해결된 요청은 사라진다.
+
 공통 계약 → worker-runtime → agent-review 순서로 빌드한다. code-agent의 배포 패키지에 형제 저장소를 포함하지 않는다. 로컬에 설치한 agent-review CLI를 개인 설정으로 지정한다.
 
 프로젝트 밖 `~/.code-agent/agent-review.json` 예시:

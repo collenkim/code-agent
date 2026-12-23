@@ -10,7 +10,7 @@ import { loadEvidence, renderValidationDoc, saveEvidence, validationDocFile } fr
 import { readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { reviewProblems } from "../agent/review";
-import { runReviewWorker } from "../agent/reviewWorker";
+import { reviewWorkerStatus, runReviewWorker } from "../agent/reviewWorker";
 import { captureReviewInput } from "../agent/reviewWorkerInput";
 import { withCaller } from "./reviewFixture";
 import { current, home, setup, skip } from "./reviewWorkerFixture";
@@ -22,6 +22,7 @@ test("실제 worker CLI의 수신 영수증과 no-findings만 리뷰 게이트�
   assert.equal(run.worker!.status, "accepted");
   assert.equal(run.worker!.delivery.status, "accepted");
   assert.equal(run.result, "- 없음");
+  assert.equal(JSON.parse(reviewWorkerStatus(repo)).pendingContext, undefined);
   assert.ok(run.worker!.execution);
   assert.throws(() => runReviewWorker(repo), /완료되거나 실행 중/);
   assert.deepEqual(reviewProblems(loadWork(repo)!), []);
@@ -94,6 +95,12 @@ test("추가 근거를 복사한 뒤 수신 전에 원본이 바뀌면 이전 �
   assert.equal(failed.worker!.status, "failed");
   assert.equal(failed.worker!.delivery.receipt, null);
   assert.equal(failed.result, undefined);
+  const summary = JSON.parse(reviewWorkerStatus(repo));
+  assert.equal(summary.dispatchId, failed.worker!.dispatchId);
+  assert.equal(summary.supplementalFile, "review-context-" + prior.dispatchId + ".json");
+  assert.deepEqual(summary.pendingContext.questions, prior.result!.questions);
+  assert.deepEqual(summary.pendingContext.criteria, prior.references!.questions);
+  assert.match(summary.guidance, /code-agent review worker/);
   assert.equal(loadWork(repo)!.plan!.files.some(file => file.path === "caller.ts"), false);
 });
 

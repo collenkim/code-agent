@@ -94,11 +94,14 @@ export function workerInputChanged(work: Work, round: ReviewRound): boolean {
   const worker = [...(round.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
   return !!worker && !workerInputsCurrent(work, worker);
 }
+export function pendingReviewContext(round: ReviewRound) {
+  const last = [...(round.reviewers ?? [])].reverse().find(run => run.worker && ["accepted", "needs-context"].includes(run.worker.status))?.worker;
+  return last?.status === "needs-context" ? last : undefined;
+}
 export function workerReviewProblems(work: Work, round: ReviewRound): string[] {
   const worker = [...(round.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
   if (!worker) return [];
-  const unresolved = [...(round.reviewers ?? [])].reverse().find(run => run.worker && ["accepted", "needs-context"].includes(run.worker.status))?.worker;
-  if (unresolved?.status === "needs-context") return ["외부 리뷰에 추가 근거가 필요합니다 — review worker 상태의 질문을 확인하고 입력을 보완하세요."];
+  if (pendingReviewContext(round)) return ["외부 리뷰에 추가 근거가 필요합니다 — code-agent review worker status 로 미해결 질문과 supplementalFile을 확인하세요. 사용자가 추적 파일을 지정한 뒤 code-agent review worker 로 재검토하세요."];
   if (worker.status !== "accepted") return [];
   if (worker.delivery.status !== "accepted" || !worker.envelopeHash ||
       worker.delivery.receipt?.resultHash !== worker.envelopeHash ||

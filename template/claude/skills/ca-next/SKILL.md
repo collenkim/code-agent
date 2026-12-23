@@ -28,7 +28,7 @@ description: 중단된 code-agent 작업을 현재 위치부터 재개한다 —
    접수 중 `다음:`이 프로젝트 준비(`/ca-adopt`·`/ca-docs`·공통 문서 확정)를 가리키면 준비부터 한다.
    원문과 접수 ID를 유지한다. 최초 준비는 `setup` 동의로 문서 확정과 준비 커밋을 함께 확인받고 같은 접수로 돌아온다.
    `다음:`이 `code-agent docs end`이면 그 명령으로 준비 세션을 닫고 같은 접수를 이어간다.
-   계획 단계(`analysis`~`plan`)이면 `code-agent planning status`도 본다. 실행 중으로 기록된(`run`이 있는) 배정이 이 대화에서 부른 담당의 것이 아니면(대화를 새로 열었거나 재개했다) 그 결과는 이 대화로 돌아오지 않는다 — 다른 터미널에서 실행 중이 아니면 그 ID마다 `code-agent planning cancel <ID>`를 실행한 뒤 단계 스킬의 `planning advance`로 다시 배정한다.
+   계획 단계(`analysis`~`plan`)는 `code-agent planning status`도 확인한다. 재개한 대화에는 이전 담당의 결과가 돌아오지 않는다. 아래 재개 표를 따른다.
 2. `procedure` 파일을 읽고 `instruction`과 함께 **그대로 따른다.** `kind:wait`이면 해당 실행·응답을 기다리며 반복 조회하지 않는다. 완료 알림·답·외부 변경 뒤 1로 돌아간다. `node:triage`이면 `.claude/skills/ca-fix/triage.md`로 재개한다. `kind:human`은 같은 세션 동의 절차다. master 실행에서는 동의 준비·업무 질문 기록까지만 하고 반환한다.
 3. 그 절차가 게이트(`code-agent next`)를 지났으면 — 접수라면 요구 확정 적용(또는 `code-agent start`)으로 작업이 시작됐으면 —
    Bash: `code-agent flow advance --json`으로 **그래프가 정한 다음 인계**를 받아 2로 돌아간다. 호스트가 단계 순서를 추측하지 않는다.
@@ -53,14 +53,15 @@ description: 중단된 code-agent 작업을 현재 위치부터 재개한다 —
 |---|---|
 | 질문(`interaction-open`) | `ca-answer/dashboard.md` — 같은 세션에서 list·consume·complete. 보류는 재개하지 않는다 |
 | 답변 확인된 낡은 질문(`interaction-recoverable`) | `code-agent interaction list`로 증거가 있는 대기 기록을 정리하고 계속한다. 사용자에게 다시 답하게 하지 않는다 |
+| 계획 문서 반영 대기 | 실행 종료 확인 후 `code-agent planning worker recover <ID>`로 복원한다 |
 | 완료 hook 되돌림 대기 | 담당 종료를 확인했으면 `planning cancel <ID>` 뒤 `planning advance`로 지적·초안에서 재배정한다. 아직 실행 중이면 그 담당의 결과를 기다린다 |
 | 작업·접수 없음 | `/ca-request` — 공통 문서가 없거나 미확정이면 `다음:` 이 가리키는 준비(`setup`·`docs`·`baseline` 동의)부터 |
 | 접수 없이 문서 세션만 열림 | `/ca-docs`(설정 `code-agent.json` 이 아직 없으면 `/ca-adopt`)로 마저 쓰고 Bash: `code-agent docs end` — 그 뒤 `다음:` 의 `setup`·`docs`·`baseline` 동의. 문서 세션 중에는 접수(`request begin`)가 거부된다 |
 | AI-DLC 차단 줄이 있음 | 진행하지 않고 차단 복구로 기존 절차 계속·종료 확인 후 재개·보류를 묻는다 |
 | `다음:` 의 `master 인계 근거` 줄(`knowledge-blocked`) | `knowledge verify` 를 안내하면 Bash: `code-agent knowledge verify` 뒤 `code-agent status`. 재계획 안내면 멈추고 사유를 보고한다 — 범위를 넓혀 다시 찾거나 `required` 를 바꾸지 않는다 |
 | 승인 무효(`승인 stale-*`·`unverified`·`none`) | `다음:` 의 재진입 순서대로 — 낡은 계획 작업이 있으면 `code-agent back <단계>` → 그 단계 스킬로 계획 작업 재실행 → `plan submit` → `plan` 동의, 없으면 지금 자리에서 `plan` 동의. `다음:` 이 두 갈래(계획을 바꿔야 하면 / 그대로면)를 보이면 바뀐 문서·지시서가 계획에 닿는지 사용자에게 한 줄로 알리고 고른다. 이 되감기는 사용자 지시 없이 한다 |
-| 계획 배정 `stale`·`다음:` 의 `[배정 식별 불일치·고아 실행]`(실행 중으로 기록된 배정) | `run` 없이 dispatch만 된 배정은 호출한다. `run`이 있고 이 대화의 담당이 아니거나 종료됐으면 `code-agent planning cancel <ID>` 뒤 `planning advance`. 이 대화에서 실행 중이면 결과를 기다린다 |
-| `다음:` 의 `[담당 출력 형식 오류]`·`[담당 결과 내용 오류]` | Bash: `code-agent planning advance` 의 `action`·`reasons` 를 따른다(형식 교정·수정 피드백 재배정·사람 판단). 같은 배정을 스스로 다시 부르지 않는다 |
+| 계획 배정 `stale`·`[배정 식별 불일치·고아 실행]` | `run` 없는 배정은 호출한다. 이 대화 또는 다른 터미널에서 실행 중이면 기다린다. 그 외 `run`은 `code-agent planning cancel <ID>` 뒤 `planning advance` |
+| `[외부 계획 실패]`·`[담당 출력 형식 오류]`·`[담당 결과 내용 오류]` | Bash: `code-agent planning advance`의 `action`·`reasons`를 따른다. 같은 배정을 스스로 다시 부르지 않는다 |
 | 계획 advance `rewind-required` | `rewind.auto` 가 true 면(`rewind.notice` 가 있으면 그 한 줄을 먼저 알리고) `rewind.command` 뒤 그 단계 스킬. false 면 되감지 말고 사유를 보고하고 지시를 받는다 |
 | 원인 `limit-exceeded`(한도 초과)·`verify` 의 `decision` | 자동 재시도를 멈춘다. 막힌 이유·기록 경로를 보고하고, 안내가 싣는 선택지(`judgment` 동의 `retry-grant`·재계획·abort — 리뷰를 열지 않고 쓴 리뷰 회차는 허용 대신 되돌리기) 중에서 사용자가 고르게 한다 |
 | 지적 기각·막힌 교차 지점 중지를 사람이 정할 자리(출력이 `judgment` `waive-finding`·`cross-stop` 을 안내) | 그 안내대로 사용자에게 `judgment` 동의를 묻는다. 모델이 스스로 기각하거나 중지로 기록하지 않는다 |

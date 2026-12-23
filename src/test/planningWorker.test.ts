@@ -7,6 +7,7 @@ import { loadPlanning, planningFile, runView, taskCurrent } from "../agent/plann
 import { mutatePlanning } from "../agent/planning";
 import { writeAtomic } from "../core/atomic";
 import { fixture, planFixture } from "./planningWorkerFixture";
+import { failureHint } from "../agent/failureHint";
 
 for (const kind of ["codex", "claude"] as const) test(kind + ": 실제 planning CLI가 수신·출처 연결·문서 저장을 끝내며 재수신은 거부한다", t => {
   const f = fixture(t, "ready", kind);
@@ -43,7 +44,9 @@ test("쓰기 실패 뒤 수신 영수증은 한 번만 저장하고 동일 배�
   const pending = f.current(); assert.equal(pending.status, "running"); assert.equal(pending.worker!.status, "applying");
   assert.equal(pending.worker!.delivery.status, "accepted");
   const receipt = pending.worker!.delivery.receipt;
+  assert.match(failureHint(f.work)!, /code-agent planning worker recover analysis/);
   finishPlanningWorker(f.work, "analysis", pending.dispatchId);
+  assert.equal(failureHint(f.work), undefined);
   assert.deepEqual(f.current().worker!.delivery.receipt, receipt); assert.equal(f.current().status, "completed");
 });
 test("이미 쓴 파일 뒤 상태 저장 실패도 복구하며 동시 편집은 덮어쓰지 않는다", t => {
@@ -123,6 +126,8 @@ for (const scenario of ["중복 소유", "의존 순서 역전", "정상"] as co
     if (scenario !== "정상") {
       const reason = scenario === "중복 소유" ? "파일 소유 중복" : "선행 작업 순서 역전";
       assert.throws(run, { message: "외부 계획 실행 실패: planning-reference-invalid · T2 " + reason });
+      assert.ok(failureHint(f.work)?.includes("T2 " + reason));
+      assert.match(failureHint(f.work)!, /code-agent planning advance/);
       assert.equal(plan().status, "failed");
       assert.equal(plan().worker!.delivery.receipt, null);
       for (const file of ["plan.json", "07-test-spec.md"]) assert.equal(existsSync(join(f.root, "doc/work/WRK-1", file)), false);

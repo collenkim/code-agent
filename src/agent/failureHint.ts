@@ -41,10 +41,21 @@ function planningHint(work: Work, now: number): string | undefined {
   if (!active.planningVersion || !(PLANNING_PHASES as readonly string[]).includes(active.phase)) return undefined;
   const state = loadPlanning(work);
   const candidates: Candidate[] = [];
+  let workerFailure: string | undefined;
   for (const record of state.tasks) {
     if (ROLE_PHASE[record.task.role] !== active.phase) continue;
     const attempt = record.attempts.at(-1);
     if (!attempt) continue;
+    const worker = attempt.worker;
+    if (worker && /^[a-zA-Z0-9_-]+$/.test(record.task.id)) {
+      if (attempt.status === "running" && worker.status === "applying" && worker.pending && worker.delivery?.receipt) {
+        return `[계획 문서 반영 대기] ${record.task.id} 결과를 수신했습니다. 쓰기 작업이 종료됐다면 문서 변경을 확인한 뒤 code-agent planning worker recover ${record.task.id} 로 같은 결과를 복원하세요. 재배정은 필요 없습니다.`;
+      }
+      if (attempt.status === "failed" && worker.status === "failed" && !attempt.failure) {
+        const reason = worker.error?.match(/^외부 계획 실행 실패: (planning-(?:reference-invalid|coverage-missing|evidence-mismatch|draft-invalid)(?: · T[1-9]\d{0,30} (?:파일 소유 중복|선행 작업 순서 역전|단계 순서 역전|작업별 요구와 파일·수락 기준 연결 누락))?)$/)?.[1];
+        workerFailure = `[외부 계획 실패] ${record.task.id} · ${reason ?? "수신 전 실행 오류"} — 배정 입력과 설정을 확인하고 code-agent planning advance 로 남은 횟수와 재배정 방법을 확인하세요.`;
+      }
+    }
     if (attempt.status === "running" && attempt.returnPending) return `[완료 hook 되돌림 대기] ${record.task.id}: 수정 요청 뒤 재개가 아직 관찰되지 않았습니다. 담당 종료를 확인했다면 code-agent planning cancel ${record.task.id} 후 planning advance로 지적·초안에서 재배정하세요.`;
     if (attempt.status === "running") {
       // advance 와 같은 판정(orphanState — runView 가 부른다)
@@ -56,7 +67,7 @@ function planningHint(work: Work, now: number): string | undefined {
     }
   }
   const latest = candidates.filter((item) => !Number.isNaN(item.at)).sort((a, b) => b.at - a.at)[0];
-  if (!latest) return undefined;
+  if (!latest) return workerFailure;
   const label = POLICIES[latest.cls].label;
   if (latest.minutes !== undefined) {
     return `[${label}] 배정 ${latest.id} 이(가) 실행 중으로 기록된 지 ${latest.minutes}분입니다 — 기다리지 말고 code-agent planning advance 의 안내(아직 부르지 않은 배정은 지금 호출, 부른 배정은 cancel 뒤 재배정)를 따릅니다`;

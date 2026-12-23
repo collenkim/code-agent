@@ -171,6 +171,8 @@ flowchart TD
 
 ### 3.2 커서 단계 (`PHASES` `layout.ts`)
 
+계획 결과 수신 후 반영 대기 중이면 담당 실행이 끝났는지 확인한 뒤 같은 영수증으로 복원한다. 수신 전 실패라면 입력과 설정을 확인하고 `planning advance`로 재배정 가능 여부를 확인한다. [문서 복구](planning-worker.md)와 [리뷰 보충](review-worker.md)의 재개 위치를 구분한다.
+
 테스트는 구현 단계에서 작성한다. `kind: test` 단계가 있으면 tester가 맡고, 없으면 implementer가 현재 계획 파일의 테스트를 ⑦ TC에 맞춰 작성한다. context 인계는 이 책임과 ⑦ 경로를 싣는다. 검증은 작성이 끝난 뒤 실행한다.
 
 **단계별 사용자 결정** — 메인은 질문·대기 전에 `ca-answer/reference.md`의 단계별 선택 표를 읽는다. 준비·접수·사전 판별, 아래 전체 단계, 재개·조회별로 결정 조건·선택 후보·답 후 연결을 정의한다. 정상 진행과 이미 정해진 일에는 질문을 추가하지 않는다. 새 결정은 내용·근거·선택지·결과를 제시하고 질문 도구로 받으며, 도구 부재·거부 때는 연결을 복구한 뒤 같은 질문을 선택 UI로 표시한다. Codex의 consent respond는 일반 업무 질문의 대체 형식이 아니다. 정적 지침 대조만으로 실제 호스트의 질문 UI 호출을 검증했다고 보지 않는다.
@@ -440,6 +442,8 @@ hook 하위 명령은 진입점 `cli.ts`가 그 hook 의 모듈만 지연 로드
 외부 구현 리뷰 명령도 기존 MODEL_SUBCOMMANDS의 review 분기를 사용한다. 별도 파일 수신·실행 설정 변경 명령은 없다. review worker의 조회·취소·복원을 포함해 기존 review 명령의 임대·담당 권한 검사를 유지한다.
 
 ### 5.3 PreToolUse 판정 순서 (`decide`, `hook.ts`)
+
+외부 리뷰 재시도 실패 뒤에도 미해결 질문의 보충 파일은 사용자가 지정한다. 조회 안내로 모델의 쓰기 권한이 바뀌지 않는다.
 
 외부 구현 리뷰에 추가할 파일은 사용자가 프로젝트 밖의 [배정별 개인 설정](review-worker.md)에 지정한다. 추적 중인 파일을 읽기 전용으로 전달하며 계획과 쓰기 권한은 그대로 유지한다.
 
@@ -908,6 +912,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 8. 상태·산출물 파일 지도
 
+`review worker status`의 `pendingContext`는 현재 회차의 마지막 미해결 질문에서 계산한다. 저장 형식은 유지한다.
+
 계획 오류의 작업 ID와 사유는 기존 시도와 워커의 `error` 문자열에 함께 기록한다. 상태 세대와 복구 입력은 그대로 유지한다.
 
 상태 세대 31은 계획 검토 질문과 개발 교차 시도별 `masterRunId`를 추가한다. 감독은 실행 중 마지막으로 확인한 작업 ID와 대상을 `reviewSource`에 저장하고 종료 시 해당 실행의 개발 교차 판정을 고정한다. 기존 상태 세대 29는 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. critic 요청은 agent-review 형식이며 `worker.review`에 평가서·파생 결과·전체 봉투 해시를 보존한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·작성 워커의 발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
@@ -1002,6 +1008,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 9. 코드 모듈 지도
 
+`failureHint.ts`는 계획 수신과 반영 상태로 재개 방법을 구분한다. `reviewWorkerState.ts`의 미해결 질문 판정을 게이트와 리뷰 조회가 공유한다.
+
 `planningWorker.ts`는 외부 오류의 `taskIssue`에서 허용된 작업 ID와 해당 오류 코드에 맞는 사유만 한국어로 표시한다. [수신 규칙](planning-worker.md#입력수신문서-반영)을 따른다.
 
 `master/developmentReview.ts`는 기존 교차 지점 판정을 실행별로 요약한다. `master/control.ts`가 진행 중 결과를 조회하고 `master/result.ts`는 종료 결과를 고정한다.
@@ -1074,6 +1082,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+임시 저장소·합성 호스트에서 계획 반영 대기 및 수신 실패, 리뷰 재시도 후 근거 안내 등 7건과 기존 배정 실패·호스트별 문구 4건, 템플릿 크기 2건을 확인했다. 실제 호스트 호출은 NOT_RUN이다.
 
 [합성 호스트 연동 검증](reviews/2026-12-23-policy-handoff.md)은 계획 작업별 오류와 검토 질문, 보충 파일과 복수 인용, 실행별 교차 판정, 정책 인계 중단과 복구를 확인했다. 실제 호스트와 운영 작업은 NOT_RUN이다.
 
