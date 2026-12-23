@@ -41,9 +41,9 @@ code-agent review worker recover <배정 ID>
 ## 입력과 수신
 
 - 확정 지시서, 01~04·07, 승인 계획 JSON, POLICY 네 종류, 계획 파일 전체와 현재 check/test 증거를 캡처한다. 삭제 파일은 기준 커밋의 내용을 diff 자료로 전달한다.
-- 수락 기준 ID별 TC를 실제 testCases·현재 검증 회차의 명령/결과에 연결한다. 미실행·미확인은 PASS로 바꾸지 않는다.
+- 수락 기준 ID별 TC를 실제 testCases·현재 검증 회차의 명령/결과에 연결한다. 실행 내역은 `review-context`에 한 번만 담는다. 각 TC의 summary는 `runIds`로 공통 내역을 가리킨다. 미실행·미확인은 PASS로 바꾸지 않는다.
 - 파일당·전체 1 MiB 상한, 일반 파일만 허용, 링크·junction·hardlink 거부, 캡처 전후 및 수신 직전 원본 대조를 적용한다. 워커는 같은 스냅샷 바이트와 해시를 다시 검사한다.
-- 배정·입력·정책·실행 봉투는 `.code-agent/work/<ID>/review-worker/<UUID>/`에 보관한다. 회차의 reviewers[].worker가 현재 수신 슬롯이다. STATE_SCHEMA는 27이다.
+- 배정·입력·정책·실행 봉투는 `.code-agent/work/<ID>/review-worker/<UUID>/`에 보관한다. 회차의 reviewers[].worker가 현재 수신 슬롯이다. STATE_SCHEMA는 30이다. 기준·TC·자료는 각각 256개, command와 summary는 각각 8192자까지다. 워커가 `promptBytes`를 반환하면 지침과 출력 스키마를 포함한 입력 크기가 호스트 한도를 넘는 경우 배정 전에 중단한다.
 - 요청에는 작업 ID·대상·요구 개정·실행 회차·리뷰 회차·시각·트리/계획/매니페스트/기준 커밋을 묶는다. master 연결이 있으면 mission/task/attempt와 숫자 planVersion을 보존하고 불완전한 연결은 거부한다.
 - sessionId의 dispatch: 접두사는 호출자가 발급한 배정이다. 실제 호스트의 sessionId·turnId는 worker.execution에 별도로 저장한다. native 완료 hook으로 외부 배정을 완료할 수 없다.
 - prepare-execution-acceptance는 봉투 v2, 평가서, 원문 인용, 검증 자료, 파생 result와 현재 역할 지침·입력의 promptHash/outputHash를 재검사한다. 영수증 resultHash는 result만이 아닌 실행 봉투 전체의 해시다.
@@ -57,4 +57,19 @@ needs-context는 수신 완료와 별개로 단계 이동을 막으며 질문과
 
 받은 리뷰 뒤 원본이나 check/test 증거가 바뀌면 게이트가 닫힌다. 같은 코드여도 입력이 바뀌면 기존 한도 안에서 새 리뷰 회차를 열 수 있다. 통합 검증 실행만 추가한 경우에는 리뷰를 무효화하지 않는다. review.json 저장 뒤 문서 쓰기가 실패하면 기존 문서 대조 게이트가 막고 recover로 기록을 다시 렌더한다.
 
-현재 입력 목록에는 계획 밖 호출자·공유 모듈을 자동 탐색하는 기능이 없다. 부족한 근거는 질문으로 반환한다. 관련 자료 선정·검색은 역할별 지식 연결 단계에서 확장한다. OS의 동시 악의적 파일 교체를 방어하는 격리 증명, 모델의 업무적 정확성, 실제 모델 비용·품질은 이 연결의 자동 시험 범위 밖이다.
+## 질문에 호출자 파일을 보충하는 방법
+
+`review worker status`의 `references`에는 질문·지적별 수락 기준과 지적 근거의 파일·줄 범위 또는 check ID가 있다. 같은 회차의 최근 needs-context 질문에 답할 파일은 사용자가 `~/.code-agent/` 아래 상태 출력의 `supplementalFile` 이름으로 지정한다. 아래 예시에서 프로젝트와 질문 ID를 실제 출력에 맞춘다.
+
+```json
+{
+  "projectId": "example",
+  "files": [
+    { "questionId": "Q0", "path": "src/Caller.java", "reason": "호출 전에 권한을 확인하는 분기" }
+  ]
+}
+```
+
+개인 설정은 프로젝트 밖의 일반 파일로 64 KiB까지 허용한다. 추가 파일은 Git이 추적하는 저장소 상대 경로를 최대 32개까지 지정한다. 숨김 경로·중복·링크는 허용하지 않는다. 배정과 수신 직전에 설정과 원본을 다시 확인한다. 외부 호스트에 전달해도 되는 자료만 선택한다. 보충 파일로 계획·편집 권한이 확대되지 않는다.
+
+자동으로 호출자나 공유 모듈을 검색하지 않는다. OS의 동시 악의적 파일 교체를 방어하는 격리 증명, 모델의 업무적 정확성, 실제 모델 비용·품질은 이 연결의 자동 시험 범위 밖이다.

@@ -29,6 +29,21 @@ const ConfigSchema = z.strictObject({
   }),
 });
 type Config = z.infer<typeof ConfigSchema>;
+// 개인 설정에만 두며 모델 명령이나 프로젝트 파일에서 추가 경로를 받지 않는다.
+function supplementalFiles(repo: string, round: ReviewRound) {
+  const previous = [...(round.reviewers ?? [])].reverse().find(run => run.worker?.status === "needs-context")?.worker;
+  if (!previous) return [];
+  const dispatchId = z.uuid().parse(previous.dispatchId);
+  const file = join(storeDir(), "review-context-" + dispatchId + ".json");
+  if (!existsSync(file)) return [];
+  const stat = lstatSync(file), delta = relative(realpathSync(repo), realpathSync(file));
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.nlink !== 1 || stat.size > 65536 ||
+      (!isAbsolute(delta) && delta !== ".." && !delta.startsWith(".." + sep))) throw new Error("추가 근거 설정은 프로젝트 밖 일반 파일이어야 합니다.");
+  const settings = z.strictObject({ projectId: z.literal(previous.request.projectId),
+    files: z.array(z.strictObject({ questionId: z.string().min(1).max(200), path: z.string().min(1).max(1024),
+      reason: z.string().trim().min(1).max(1024) })).min(1).max(32) }).parse(JSON.parse(readFileSync(file, "utf8")));
+  return settings.files.map(entry => ({ ...entry, dispatchId }));
+}
 function configFor(repo: string): Config {
   const path = join(storeDir(), "agent-review.json");
   if (!existsSync(path)) throw new Error("~/.code-agent/agent-review.json에 외부 리뷰 CLI와 호스트·모델을 먼저 설정하세요. doc/review-worker.md 참조.");
@@ -99,24 +114,30 @@ export function runReviewWorker(repoRoot: string): string {
   if (crossRequired(repoRoot) && runtimeHost() !== config.host.kind) throw new Error("교차 검증 프로젝트의 외부 독립 리뷰는 현재 메인 호스트와 같은 kind로 실행하세요. 다음 교차 리뷰가 다른 호스트를 검토합니다.");
   const opened = currentRound(work, loadReview(repoRoot, work.active.id, work.active.target));
   const dispatchId = randomUUID();
-  const captured = captureReviewInput(work, opened, dispatchId, reviewersOf(opened).length + 1);
+  const supplements = supplementalFiles(repoRoot, opened);
+  const captured = captureReviewInput(work, opened, dispatchId, reviewersOf(opened).length + 1, supplements);
   const directory = join(repoRoot, captured.directory);
   const requestPath = jsonFile(directory, "request", captured.request);
   const policyPath = jsonFile(directory, "policy", captured.policy);
   const hostPath = jsonFile(directory, "host", config.host);
   const prepared = call(config, "prepare-dispatch", [requestPath, policyPath], directory);
+  if (typeof prepared.promptBytes === "number" && prepared.promptBytes > config.host.maxPromptBytes) {
+    throw new Error(`리뷰 입력 한도 초과 (${prepared.promptBytes}/${config.host.maxPromptBytes}바이트) — 지침과 실행 기록을 포함한 크기입니다.`);
+  }
   const record: ReviewWorkerRecord = { ...captured, schemaVersion: 1, dispatchId, status: "running",
     configHash: workerHash(config), delivery: prepared.delivery as WorkerDelivery };
   if (record.delivery?.status !== "pending" || record.delivery.identity.inputHash !== workerHash(record.request)) throw new Error("외부 리뷰 배정 응답이 요청과 다릅니다.");
   mutateReview(repoRoot, work.active.id, work.active.target, log => {
     work = requireValidatable(repoRoot, "review");
     const round = currentRound(work, log);
+    if (workerHash(supplementalFiles(repoRoot, round)) !== workerHash(supplements)) throw new Error("배정 전 추가 근거 설정이 바뀌었습니다.");
     if (round.round !== opened.round || round.at !== opened.at || !workerInputsCurrent(work, record)) throw new Error("배정 전에 리뷰 입력이 바뀌었습니다.");
     if (reviewersOf(round).length + 1 !== record.request.binding.attempt) throw new Error("배정 준비 중 리뷰 시도가 바뀌었습니다.");
     const state = reviewerState(round, planPaths(work));
     if (state.effective || state.running) throw new Error("완료되거나 실행 중인 독립 리뷰가 있습니다.");
-    const previous = [...(round.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
-    if (previous?.status === "needs-context" && previous.sourceHash === record.sourceHash) throw new Error("추가 근거 요청에 맞게 입력을 먼저 보완하세요.");
+    if (round.reviewers?.some(run => run.worker?.status === "needs-context" && run.worker.sourceHash === record.sourceHash)) {
+      throw new Error("추가 근거 요청에 맞게 입력을 먼저 보완하세요.");
+    }
     const limit = limitOf("reviewerRuns", LIMITS.reviewerRuns, log!.grants ?? [], grantScope({ file: "review", key: "reviewerRuns", round: round.round }));
     if (state.runs >= limit) throw new Error("리뷰어 호출 한도를 모두 썼습니다 — 사람 판단으로 reviewerRuns 추가가 필요합니다.");
     materializeReviewers(round, planPaths(work)).push({ sessionId: "dispatch:" + dispatchId, agentId: "agent-review:" + dispatchId,
@@ -134,6 +155,7 @@ export function runReviewWorker(repoRoot: string): string {
     mutateReview(repoRoot, work.active.id, work.active.target, log => {
       const fresh = requireValidatable(repoRoot, "review");
       const round = currentRound(fresh, log);
+      if (workerHash(supplementalFiles(repoRoot, round)) !== workerHash(supplements)) throw new Error("수신 전 추가 근거 설정이 바뀌었습니다.");
       const run = currentRun(log, dispatchId), worker = run.worker!;
       if (fresh.active.id !== work.active.id || fresh.active.target !== work.active.target || round.at !== opened.at ||
           run.ignored || run.failure || worker.status !== "running" || worker.delivery.revision !== proposal.expectedRevision ||
@@ -142,12 +164,25 @@ export function runReviewWorker(repoRoot: string): string {
       const execution = envelope.execution as { host?: string; requestedModel?: string } | null;
       if (envelope.modelCalled && (execution?.host !== config.host.kind || execution?.requestedModel !== config.host.model)) throw new Error("실행 기록이 배정한 호스트·모델과 다릅니다.");
       const result = proposal.result as WorkerResult;
+      const assessment = z.object({
+        questions: z.array(z.object({ id: z.string(), criterionIds: z.array(z.string()) })),
+        findings: z.array(z.object({ id: z.string(), criterionIds: z.array(z.string()), evidence: z.array(z.object({
+          artifactId: z.string(), startLine: z.number().optional(), endLine: z.number().optional(), checkId: z.string().optional(),
+        })) })),
+      }).parse(envelope.assessment);
       if (proposal.envelopeHash !== workerHash(envelope) ||
           proposal.nextState?.receipt?.resultHash !== proposal.envelopeHash ||
           proposal.nextState?.receipt?.resultId !== result.resultId ||
           proposal.nextState?.identity?.inputHash !== workerHash(worker.request) ||
           proposal.nextState?.status !== "accepted") throw new Error("외부 리뷰 수신 영수증이 봉투와 다릅니다.");
       body = table(result, worker, planPaths(fresh));
+      worker.references = { questions: assessment.questions, findings: assessment.findings.map(({ evidence, ...finding }, index) => ({
+        ...finding, reviewId: "F" + (index + 1), locations: evidence.map(({ artifactId, ...location }) => {
+          const path = artifactId === "review-context" ? worker.directory + "/inputs/review-context.txt" : worker.artifactPaths[artifactId];
+          if (!path) throw new Error("인용 근거의 원본 위치를 찾을 수 없습니다.");
+          return { artifactId, path, ...location };
+        }),
+      })) };
       worker.delivery = proposal.nextState; worker.envelopeHash = proposal.envelopeHash;
       worker.result = result; worker.execution = envelope.execution;
       worker.status = result.status === "needs-context" ? "needs-context" : "accepted";
@@ -173,7 +208,9 @@ export function reviewWorkerStatus(repoRoot: string): string {
   const work = loadWork(repoRoot);
   if (!work) return "진행 중인 작업이 없습니다.";
   const record = [...(loadReview(repoRoot, work.active.id, work.active.target)?.rounds.at(-1)?.reviewers ?? [])].reverse().find(run => run.worker)?.worker;
-  return record ? JSON.stringify({ dispatchId: record.dispatchId, status: record.status, result: record.result, error: record.error }, null, 2) : "외부 리뷰 배정이 없습니다.";
+  return record ? JSON.stringify({ dispatchId: record.dispatchId, projectId: record.request.projectId,
+    status: record.status, result: record.result, references: record.references, error: record.error,
+    ...(record.status === "needs-context" ? { supplementalFile: "review-context-" + record.dispatchId + ".json" } : {}) }, null, 2) : "외부 리뷰 배정이 없습니다.";
 }
 export function settleReviewWorker(repoRoot: string, action: "cancel" | "recover", dispatchId: string): string {
   const work = loadWork(repoRoot);

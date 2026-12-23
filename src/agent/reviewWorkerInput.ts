@@ -12,7 +12,8 @@ import type { ReviewRound } from "./review";
 import type { Work } from "./work";
 
 export const workerHash = (value: unknown): string => sha256(canonicalJson(value));
-export function captureReviewInput(work: Work, round: ReviewRound, dispatchId: string, attempt: number) {
+export type ReviewSupplement = { dispatchId: string; questionId: string; path: string; reason: string };
+export function captureReviewInput(work: Work, round: ReviewRound, dispatchId: string, attempt: number, supplements: ReviewSupplement[] = []) {
   const { repoRoot, active } = work;
   if (stageProblems(work, "check").length || stageProblems(work, "test").length) throw new Error("현재 트리의 check·test 통과 증거가 필요합니다.");
   const subject = { kind: "implementation-review", round: round.round, openedAt: round.at,
@@ -81,12 +82,42 @@ export function captureReviewInput(work: Work, round: ReviewRound, dispatchId: s
   if (!evidence) throw new Error("검증 기록이 없습니다.");
   const cases = parseTestCases(read(workDocPath(active.id, "07-test-spec"))?.toString("utf8") ?? "");
   const runs = evidence.runs.filter(run => run.round === evidence.rounds && (run.phase === "check" || run.phase === "test"));
+  const previous = [...(round.reviewers ?? [])].reverse().find(run => run.worker?.status === "needs-context")?.worker;
+  const extra = supplements.map((entry, index) => {
+    const { path } = entry;
+    if (!previous || entry.dispatchId !== previous.dispatchId || !previous.result?.questions.some(q => q.id === entry.questionId)) {
+      throw new Error("현재 회차의 추가 근거 질문과 배정 ID를 확인하세요.");
+    }
+    if (path.split("/").some(part => part.startsWith(".") || /[. ]$/.test(part)) || Object.hasOwn(sourceHashes, path)) {
+      throw new Error("숨김 경로와 이미 포함된 파일은 추가 근거로 사용할 수 없습니다.");
+    }
+    const bytes = read(path);
+    if (!bytes?.length) throw new Error("추가 근거 파일이 없거나 비었습니다.");
+    const tracked = execFileSync("git", ["--literal-pathspecs", "ls-files", "-z", "--", path], { cwd: repoRoot, windowsHide: true, encoding: "utf8" });
+    if (tracked !== path + "\0") throw new Error("추가 근거는 현재 저장소의 Git 추적 파일만 허용합니다.");
+    const id = "supplement-" + (index + 1);
+    add(id, "code", path, bytes);
+    return { ...entry, id, question: previous.result.questions.find(q => q.id === entry.questionId)!.question, sha256: sourceHashes[path] };
+  });
+  // 실행 결과와 표시용 경로는 승인된 파일 목록을 바꾸지 않는 읽기 전용 자료다.
+  const runIds = runs.map((_, index) => "run-" + (index + 1));
+  const shared = { schema: "code-agent.review-context", schemaVersion: 1, paths: { ...artifactPaths }, supplements: extra,
+    runs: runs.map((run, index) => ({ id: runIds[index], run })) };
+  add("review-context", "contract", "review-context.txt", Buffer.from(JSON.stringify(shared, null, 2) + "\n"));
+  delete artifactPaths["review-context"];
+  const command = runs.filter(run => run.phase === "test").map(run => run.command).join("\n") || "미실행";
+  if (cases.length > 256 || request.criteria.length > 256 || request.artifacts.length + 1 > 256) {
+    throw new Error("리뷰 기준·TC·입력 파일은 각각 256개까지입니다. 자료 범위를 확인하세요.");
+  }
   const record = { schema: "agent-review.verification", schemaVersion: 1, subjectHash: request.subjectHash,
     inputHash: workerHash(request), checks: cases.map(tc => {
       const result = evidence.testCases.find(item => item.id === tc.id);
+      const summary = JSON.stringify({ case: tc, evidence: result ?? null, artifactId: "review-context", runIds });
+      for (const [field, value] of Object.entries({ command, summary })) {
+        if (value.length > 8192) throw new Error(`${tc.id} ${field} 길이 초과 (${value.length}/8192자) — 실행 기록 구성을 확인하세요.`);
+      }
       return { id: tc.id, criterionIds: tc.acceptance, status: result?.status === "passed" ? "PASS" : result?.status === "failed" ? "FAIL" : "NOT_RUN",
-        command: runs.filter(run => run.phase === "test").map(run => run.command).join("\n") || "미실행",
-        summary: JSON.stringify({ case: tc, evidence: result ?? null, runs }) };
+        command, summary };
     }) };
   add("verification", "verification", evidencePath, Buffer.from(JSON.stringify(record, null, 2) + "\n"));
   const policy = { schema: "agent-worker.artifact-policy", schemaVersion: 1, requestHash: workerHash(request),

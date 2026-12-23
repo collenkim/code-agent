@@ -27,6 +27,11 @@ export interface ReviewWorkerRecord {
   status: "running" | "accepted" | "needs-context" | "failed" | "cancelled";
   sourceHashes: Record<string, string | null>; sourceHash: string; evidenceHash: string; configHash: string;
   artifactPaths: Record<string, string>; request: WorkerRequest; policy: unknown;
+  references?: {
+    questions: { id: string; criterionIds: string[] }[];
+    findings: { id: string; reviewId: string; criterionIds: string[];
+      locations: { artifactId: string; path: string; startLine?: number; endLine?: number; checkId?: string }[] }[];
+  };
   delivery: WorkerDelivery; result?: WorkerResult; envelopeHash?: string;
   execution?: unknown; error?: string;
 }
