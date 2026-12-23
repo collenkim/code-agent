@@ -56,6 +56,8 @@ export interface CrossUsage {
   codexTokens?: number;
 }
 export interface CrossAttempt {
+  /** 관리 실행의 개발 교차 리뷰를 시작한 호출에만 연결한다. */
+  masterRunId?: string;
   /** 지점 안 순번, 1부터 */
   n: number;
   /** 실행한(--by) 호스트 */

@@ -60,7 +60,7 @@
 | `testRepair.ts`(창 기록·기계 검사 `repairProblems`·`repairFileStats`, 원인 `REPAIR_CAUSES`·`REPAIR_MAX_CASES`·담당 `REPAIR_AGENT`)·`testRepairCommand.ts`(`test-repair` 여는 조건·배정), `validate.ts` `settleTestRepair`, `hook.ts` 창 쓰기 판정(`freezeReason`의 `Writer`) | §3.2 check~integrate, §5.3, §5.4, §6.2 테스트 수정 창, §8 | `ca-test/repair.md`(원인·금지·보고)와 `ca-check/SKILL.md` ↺ 4항의 안내 줄, `ca-tester.md` 동결 문장, `repairHandoff.ts` 동결 줄의 원인 이름, `cliMain.ts` 사용법·`PROGRESS`, `hook.ts` `MODEL_SUBCOMMANDS`(임대가 필요한 명령이라 `LEASE_FREE`에는 없다), `contextRender.ts` 검증·리뷰 절의 창 표시, `doc/usage.md` 명령 설명, `runtimeSelect.ts` `STATE_SCHEMA`(`testRepairs`·`rebased.by: repair`), `templateBudget.test.ts` `repair.md` 예산 |
 | `changeImpact.ts`(`requirementImpact`·`impactOf`·`impactAfter`·`SECURITY_TERMS`), `request.ts` `syncRequestRevision`의 영향 기록 | §3.1 흐름이 따르는 개정, §6.2 요구 개정의 영향, §6.3, §8 | `layout.ts` `request.impacts`·`stateView.ts` `request.impact`·`doc/usage.md` 상태 JSON, `evidence.ts` `stageProblemEntries`(영향 뒤 다시 돌기)·`reviewRoundUsageOf`(요구 변경 회차 제외), `verificationFlow.ts` `currentRuns`, `review.ts` `openRound`·`reviewProblems`, `commands.ts` `evidenceBroken`, `contextRender.ts` 리뷰 절 재검토 범위, `handoff.ts` `pendingImpactLines`, `requestRevisionFlow.test.ts`·`changeImpact.test.ts`, `runtimeSelect.ts` `STATE_SCHEMA` |
 | `questions.ts` 변경 분류(`QUESTION_KINDS`·`QUESTION_KIND_LABEL`·`kindReaches`), `planningState.ts` `questionApplies`, `workDocs.ts` `workDocsEntries`, `answers.ts` `kindShown` | §4.3, §6.1 | `ca-answer/SKILL.md`·`ca-plan/contract.md`의 `[Kind]` 문장, `doc/planning.md` 질문 분류, `doc/codex.md`(Codex 답은 출처가 늘 대화라 분류가 적용되지 않는다), `answersOrigin.test.ts` |
-| `reviewWorker.ts`·`reviewWorkerInput.ts`·`reviewWorkerState.ts` | §3.2, §5.3, §8, §9 | `ca-review/SKILL.md` 3항, `cliMain.ts` review worker, `crossRecord.ts` 외부 실행 타입·완료 조건, `reviewHook.ts` native 완료 거부, `runtimeSelect.ts` STATE_SCHEMA 30, [연결 계약](review-worker.md), agent-review 봉투 수신 API·capabilities |
+| `reviewWorker.ts`·`reviewWorkerInput.ts`·`reviewWorkerState.ts` | §3.2, §5.3, §8, §9 | `ca-review/SKILL.md` 3항, `cliMain.ts` review worker, `crossRecord.ts` 외부 실행 타입·완료 조건, `reviewHook.ts` native 완료 거부, `runtimeSelect.ts` STATE_SCHEMA 31, [연결 계약](review-worker.md), agent-review 봉투 수신 API·capabilities |
 | `review.ts`·`reviewHook.ts`·`crossCheck.ts`·`crossRecord.ts`·`reviewJudgment.ts` | §3.2 review, §5.1·§5.2 리뷰어 행, §6.3, §7, §8 | `ca-review/SKILL.md` 4-1·4-2·끝, `ca-plan/SKILL.md` 4-1. 리뷰 회차 한도는 `evidence.ts` `reviewRoundUsageOf` 하나다(§6.2·§6.3). 표 규칙(`reviewResultProblems`)과 표 칸 정규화(`normalizeReviewTable`)는 hook·교차가, 읽기(`review.ts` `parseFindings`)는 게이트가 쓴다 — `ca-reviewer.md` 출력 표(열·상태 값·경로 규칙)와 맞춘다. 사람 판단 네 함수(`previewWaiveFinding`·`waiveFinding`·`previewCrossStop`·`recordCrossStop`)는 동의 `judgment`가 부른다(`ca-answer` 세 곳의 목록과 함께 연결) |
 | `deliver.ts`·`knowledge.ts` | §3.2 deliver, §8 | `ca-integrate/SKILL.md` 3절 2항·`ca-integrate/knowledge.md`(제안 형식 — 필드 이름·`삭제`·`대체`·업무 정책의 구분·상태 값이 `knowledge.ts` `entryFields`·`entryOp`·`proposalCheck`와 같은 글자). 반영 제외 규칙(`deliveryExcludes`·`isDeliveryExcluded` — handoff·staging·경험·발견 초안 자리(`layout.ts` `draftFile`)·작업 상태 폴더의 `*.lock`)은 커밋·커밋 뒤 대조·동의 미리보기가 같이 쓴다 |
 | `cycleGit.ts`·`cycleBranch.ts`·`deliver.ts`(`squashCommitMessage`) | §3.2 회차 커밋 합치기, §3.3 start, §4.1 deliver, §8, §9 | `commands.ts` 시작과 `request.ts` 접수·확정의 `cycleBranchNotice`, `consent.ts`의 승인된 합치기 판단 재대조, `ca-integrate/SKILL.md` 3절 1항(Codex는 `codexText` 변환), `doc/usage.md` 후속 요청·반영·오류·운영 규칙, `doc/design.md` 트리 보존 근거, `doc/master-control.md` master 제외. 저장 파일 형식은 유지한다 |
@@ -259,6 +259,8 @@ flowchart TD
 - 작업·접수·문서 세션 중에 모델이 셸에서 이 동작들을 직접 부르면 hook이 거부한다(§5.4). 세션이 없으면 hook은 `.code-agent`·키 자리·hook 설정 파일 언급(Windows 의 글자 그대로의 별칭 포함)과 소스 `code-agent update`·적용 버전 고르기(부르는 꼴과 무관 — `SOURCE_UPDATE`. 버전을 고르는 깃발(`--bundled`·`--release`·`--apply-release`·`--trigger`·`--consent`·`--install-only`·`--shown-hash`·`--preview`) 없는 `--templates-only`만 연다)를 막고, 응답·적용을 기다리는 동의가 있으면 30분 동안 그 동의를 준비·응답한 세션의 셸을 code-agent 명령과 읽기용 git 으로 좁힌다(§5.3 3단계). 그 밖의 `init`·`approve`·`setup baseline` 같은 명령은 hook을 지나 위의 TTY 확인과 각 명령의 전제 검사만 남는다.
 
 ### 4.2 응답 관찰 — 호스트별
+
+관리 실행의 `result` 조회는 개발 교차 리뷰의 실행·판정·중단을 별도로 전달한다. 마지막 리뷰 회차에서 해당 실행 ID와 시작 시각에 맞는 시도만 표시한다. 지적 없음, 지적 있음, 중지는 각각 다른 판정이다. [전달 항목](master-control.md#9-결과와-검증-근거)은 실행 관찰에만 사용한다.
 
 동의 `summary`에는 전문에 등장하는 실제 문서·파일의 Markdown 링크를 코드가 덧붙인다. Claude의 첫 동의 응답은 `consent-event` PostToolUse에서 질문 이전의 전문 표시를 확인한 뒤 기록한다(`consentPresentation.ts`). 같은 메시지의 글이 PreToolUse 뒤에 기록되므로 Pre는 질문 결속만 검사한다. hook이 넘긴 대화 기록의 최근 16 MiB에서 준비 이후 같은 메인 세션의 일반 응답 본문에 `summary` 전체가 있고 현재 질문 호출보다 앞서야 한다(공백·줄바꿈 차이만 허용). 도구 출력·thinking·다른 세션·부분 요약·질문 뒤의 글은 근거가 아니다. 기록 부재·읽기 실패·호출 경계 부재·전문 누락이면 exit 2로 응답 기록을 막는다. 그 응답은 적용할 수 없고 전문 출력 후 원래 `toolInput`으로 새 질문을 호출해 다시 확인한다. 보류·수정 요청·빈 응답·시간 초과 등 승인 후보가 아닌 응답은 기존 관찰기로 종료·거부하며 전문 누락 때문에 다시 묻지 않는다. 이미 전체 질문을 담는 이전 기록과 자체 표시 경로인 MCP·대시보드는 이 검사 대상이 아니다. 이 검사는 대화 기록의 텍스트 근거이며 실제 UI 렌더링·사용자의 열람을 입증하지 않는다.
 
@@ -502,6 +504,8 @@ Codex 관리 실행의 start·verify·repro·integrate에 필요한 Git 쓰기 �
 `flow advance --json`은 준비·문서·접수·사전 판별과 모든 `PHASES`의 재개 위치를 결정한다. 호스트 인계·SQLite·잠금·중단 후 재개는 [LangGraph 실행 구조](langgraph.md), master 통신·정지·제어권은 [master 연동](master-control.md)이 정본이다. 단계별 게이트는 §3, 계획·검증 내부 흐름은 아래 절을 따른다.
 
 ### 6.1 계획 작업 (analysis·impact·design·plan, `planningVersion=1`)
+
+계획 워커의 `reviewQuestions`는 작업자가 검토할 조건이다. 준비 서류를 보완하도록 돕고 기존 질문·승인 게이트는 변경하지 않는다.
 
 외부 계획 실행은 명시적으로 `planning worker <ID>`를 선택한다. `planningWorkerInput.ts`가 배정 입력·선행 초안을 고정하고 `planningWorker.ts`가 신뢰하는 CLI 실행·발행·현재 입력/CAS 수신을 연결한다. `planningWorkerDocuments.ts`는 검증된 workDocuments의 현재 역할 출력에 기존 REQ/DONE/CON ID를 연결하고 `stagedDocumentProblems`로 검사한다. 영수증과 반영 내용을 먼저 저장하고 문서 전체를 확인한 후 완료한다. 중간 실패는 running/applying으로 게이트를 막고 `planning worker recover <ID>`로 복구한다. native hook은 외부 배정을 완료하지 않는다. 기존 배정 한도·02 영향 분석·승인·단계 게이트를 유지하며 [외부 계획 워커](planning-worker.md)를 따른다.
 
@@ -902,7 +906,7 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 8. 상태·산출물 파일 지도
 
-상태 세대 29는 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. critic 요청은 agent-review 형식이며 `worker.review`에 평가서·파생 결과·전체 봉투 해시를 보존한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·작성 워커의 발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
+상태 세대 31은 계획 검토 질문과 개발 교차 시도별 `masterRunId`를 추가한다. 감독은 실행 중 마지막으로 확인한 작업 ID와 대상을 `reviewSource`에 저장하고 종료 시 해당 실행의 개발 교차 판정을 고정한다. 기존 상태 세대 29는 계획 시도의 `worker`에 고정 요청·입력 지문·실행 설정 지문·수신 영수증·검증된 초안·문서 변환 지문을 기록한다. critic 요청은 agent-review 형식이며 `worker.review`에 평가서·파생 결과·전체 봉투 해시를 보존한다. 반영 대기 `pending`에는 결과와 파일별 이전 해시·새 내용을 보존한다. `.code-agent/work/<ID>/planning-worker/<dispatchId>/`의 요청·정책·고정 입력·실행·작성 워커의 발행 묶음은 해당 배정의 근거이며 자동 삭제하지 않는다. 자세한 수명·복구 조건은 [외부 계획 워커](planning-worker.md)를 따른다.
 
 | Git 보관 ref | 쓰기·읽기 | 수명 |
 |---|---|---|
@@ -994,6 +998,8 @@ Windows PowerShell에서는 지침·CLI 안내에 적힌 `code-agent` 셸 호출
 
 ## 9. 코드 모듈 지도
 
+`master/developmentReview.ts`는 기존 교차 지점 판정을 실행별로 요약한다. `master/control.ts`가 진행 중 결과를 조회하고 `master/result.ts`는 종료 결과를 고정한다.
+
 `planningWorkerInput.ts`는 외부 계획의 고정 입력·안정적인 참조 ID·선행 초안을 구성한다. `planningWorker.ts`는 선택 CLI 배정·실행·발행·잠금 수신·중단 복구를 담당하며, `planningWorkerDocuments.ts`의 읽기 전용 변환과 기존 `stagedChecks.ts`를 사용한다. `planningWorkerCritic.ts`는 독립 검토 요청·기준과 검증된 평가서의 근거·지적·질문 변환을 담당한다. 작업 상태·문서 쓰기는 code-agent가 소유한다.
 
 저장소 루트 `packages/worker-contracts/`는 외부 계획·리뷰 워커의 배정·기존 해시·수신 상태 대조를 제공한다. `artifacts.ts`는 호출자의 정책에 허용된 실제 파일·경로·개정·SHA-256과 읽기 전후 변경을 검사한다. 런타임을 import하거나 기존 hook에 연결하지 않는다. [인계 계약](worker-handoff.md)과 [파일 검증 계약](artifact-verification.md)이 필드·스냅샷·원자적 저장 책임의 정본이다.
@@ -1062,6 +1068,8 @@ Codex 관리 실행 권한: `master/codexTransport.ts`는 로컬 app-server 연�
 - `ca-reviewer`: review
 
 ## 10. 검증 근거
+
+상태 세대 31의 계획 검토 질문 수신과 관리 실행별 개발 교차 리뷰는 `node node_modules/typescript/bin/tsc --noEmit`으로 소스와 테스트의 타입을 확인했다. 작업 공간 지침에 따라 `masterDevelopmentReview.test.ts`와 실제 관리 실행은 NOT_RUN이다.
 
 2026-12-23 외부 구현 리뷰 보완은 `node node_modules/typescript/bin/tsc --noEmit`으로 형식을 확인했다. 작업 공간의 실행 제한에 따라 `reviewWorker.test.ts`의 실제 호출과 게이트 검사는 NOT_RUN이다.
 

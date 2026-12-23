@@ -92,6 +92,7 @@ export interface RunRecord {
   handoffId?: string;
   recovery?: { at: string; actor: string; source: { file: string; hash: string; size: number; modifiedAt: string }; context: import("../interactions").InteractionContext; requestIds: string[] };
   workId: string | null; baseHead: string | null; baseStateVersion: string;
+  reviewSource?: { id: string; target: string };
   supervisor?: ProcessRef & { heartbeatAt?: string };
   host?: ProcessRef;
   stop?: StopRequest;

@@ -21,6 +21,7 @@ import { loadRequestSession } from "../request";
 import { STATE_SCHEMA } from "../runtimeSelect";
 import { GRAPH_VERSION } from "../graph/types";
 import { stateView, type StateJson } from "../stateView";
+import { developmentReview } from "./developmentReview";
 import { consentsView, decideConsent, answerQuestions, questionsView } from "./delegation";
 import { acceptHandover, abortHandover, advanceHandover, requestHandover } from "./handover";
 import { liveness } from "./processes";
@@ -565,7 +566,11 @@ function read(root: string, binding: Binding, request: RequestEnvelope): unknown
       if (!validId(payload.runId)) throw new ControlError("invalid-request", "runId 가 필요합니다");
       const run = readRun(root, payload.runId);
       if (!run) throw new ControlError("not-found", `실행 ${payload.runId} 가 없습니다`);
-      return { run: runSummary(run, true), result: run.result ?? null, final: TERMINAL_RUN_STATES.includes(run.state) };
+      const final = TERMINAL_RUN_STATES.includes(run.state);
+      const review = final ? (run.result as { developmentReview?: unknown } | undefined)?.developmentReview
+        : developmentReview(root, run, false);
+      return { run: { ...runSummary(run, true), ...(review ? { developmentReview: review } : {}) },
+        result: run.result ?? null, final };
     }
     case "questions": {
       const workId = typeof payload.workId === "string" ? payload.workId : stateView(root).work?.id ?? loadRequestSession(root)?.id;

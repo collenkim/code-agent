@@ -26,11 +26,19 @@ const ConfigSchema = z.strictObject({
 });
 export type PlanningWorkerConfig = z.infer<typeof ConfigSchema>;
 interface PendingWrite { path: string; before: string | null; content: string }
+const CoverageQuestions = z.array(z.strictObject({
+  requirement: z.string().regex(/^R[1-9]\d*$/), quoteIndex: z.number().int().nonnegative(),
+  clause: z.string().max(240), category: z.enum(["normal", "failure", "boundary", "regression"]),
+  criterionIds: z.array(z.string().regex(/^AC-R[1-9]\d*-[1-9]\d*$/)).max(256),
+  missing: z.enum(["acceptance", "test"]), question: z.string().min(1).max(1024),
+})).max(64);
 export type PlanningWorkerRecord = (PlanningWorkerInput | PlanningCriticInput) & {
   schemaVersion: 1; configHash: string; contextHash: string; deadline: string; outputsBefore: Record<string, string | null>;
   delivery: WorkerDelivery; status: "running" | "applying" | "accepted" | "needs-input" | "failed" | "cancelled";
   execution?: unknown; publication?: unknown; draft?: unknown; projection?: { sourceDocumentsHash: string; preparedDocumentsHash?: string; sourceSpecHash?: string };
   review?: { assessment: unknown; result: unknown; envelopeHash: string };
+  reviewQuestions?: z.infer<typeof CoverageQuestions>;
+  reviewQuestionsTruncated?: boolean;
   pending?: { result: ResolvedResult; writes: PendingWrite[] };
   error?: string;
 }
@@ -157,7 +165,8 @@ export function finishPlanningWorker(work: Work, taskId: string, dispatchId: str
     for (const question of pending.result.questions) state.questionOrigins = { ...state.questionOrigins, [question.id]: taskId };
     attempt.status = pending.result.status; worker.status = attempt.status === "completed" ? "accepted" : "needs-input";
     delete worker.pending; delete attempt.error;
-    return JSON.stringify({ taskId, dispatchId, status: attempt.status, receipt: worker.delivery.receipt });
+    return JSON.stringify({ taskId, dispatchId, status: attempt.status, receipt: worker.delivery.receipt,
+      reviewQuestions: worker.reviewQuestions, reviewQuestionsTruncated: worker.reviewQuestionsTruncated });
   });
 }
 /** 임의 결과 파일을 받지 않는다. 여기서 직접 실행한 CLI의 봉투만 수신한다. */
@@ -201,6 +210,10 @@ export function executePlanningWorker(work: Work, taskId: string, config: Planni
       for (const item of converted.pending.writes) if (bytesHash(work.repoRoot, item.path) !== item.before) throw new Error("실행 중 출력 문서가 바뀌었습니다.");
       latest.delivery = proposal.nextState; latest.execution = envelope.execution; latest.publication = proposal.publication; latest.draft = proposal.draft;
       if (critic) latest.review = { assessment: proposal.assessment, result: proposal.result, envelopeHash: proposal.envelopeHash };
+      else if (proposal.reviewQuestions !== undefined) {
+        latest.reviewQuestions = CoverageQuestions.parse(proposal.reviewQuestions);
+        latest.reviewQuestionsTruncated = z.boolean().parse(proposal.reviewQuestionsTruncated);
+      }
       latest.pending = converted.pending; latest.projection = converted.projection; latest.status = "applying";
     });
     return materialize(reload(), taskId, dispatchId);

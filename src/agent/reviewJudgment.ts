@@ -206,6 +206,7 @@ export function recordCrossStop(root: string, point: StopPoint, consentId: strin
     return mutateReview(root, work.active.id, work.active.target, (current) => {
       const target = reviewStopTarget(work, current);
       const attempt = human(target.view.length + 1, pointHost(target.view) ?? target.view[0].host);
+      attempt.masterRunId = target.view.at(-1)?.masterRunId;
       target.last.crossAttempts = [...target.view, attempt];
       section = stopBody(attempt); host = attempt.host;
       return { log: target.log, value: done(target.name) };

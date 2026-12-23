@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 
 import { loadWork } from "../work";
+import { developmentReview } from "./developmentReview";
 import { filePaths } from "../../core/fileOperations";
 import type { StateJson } from "../stateView";
 import { sha256 } from "./protocol";
@@ -94,7 +95,9 @@ export function buildResult(root: string, run: RunRecord, host: HostOutcome, vie
     : [];
   const changes = changesSince(root, run.baseHead, planned);
   const evidencePath = view.files.evidence;
+  const review = developmentReview(root, run, true);
   return {
+    ...(review ? { developmentReview: review } : {}),
     runId: run.runId, commandId: run.commandId, links: run.links, sessionId: host.sessionId ?? run.sessionId,
     host: {
       exitCode: host.exitCode, signal: host.signal, subtype: host.subtype ?? null, isError: host.isError ?? null, numTurns: host.numTurns ?? null,

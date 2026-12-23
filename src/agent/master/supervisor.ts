@@ -212,7 +212,11 @@ export function supervise(root: string, runId: string): Promise<number> {
           lastProgress = now;
           try {
             const { view } = observeProgress(root, run);
-            run = updateRun(root, runId, (current) => { current.progress = { at: new Date().toISOString(), stateVersion: view.stateVersion, phase: view.work?.phase, resume: view.resume.code }; });
+            run = updateRun(root, runId, (current) => {
+              current.progress = { at: new Date().toISOString(), stateVersion: view.stateVersion, phase: view.work?.phase, resume: view.resume.code };
+              if (view.work && (!current.workId || current.workId === view.work.id))
+                current.reviewSource = { id: view.work.id, target: view.work.target };
+            });
           } catch { /* 관찰 실패는 다음 주기가 다시 본다 */ }
         }
         // 기록이 바뀌었을 수 있다(정지 요청) — 다음 주기를 위해 다시 읽는다

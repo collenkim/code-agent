@@ -43,7 +43,7 @@ code-agent review worker recover <배정 ID>
 - 확정 지시서, 01~04·07, 승인 계획 JSON, POLICY 네 종류, 계획 파일 전체와 현재 check/test 증거를 캡처한다. 삭제 파일은 기준 커밋의 내용을 diff 자료로 전달한다.
 - 수락 기준 ID별 TC를 실제 testCases·현재 검증 회차의 명령/결과에 연결한다. 실행 내역은 `review-context`에 한 번만 담는다. 각 TC의 summary는 `runIds`로 공통 내역을 가리킨다. 미실행·미확인은 PASS로 바꾸지 않는다.
 - 파일당·전체 1 MiB 상한, 일반 파일만 허용, 링크·junction·hardlink 거부, 캡처 전후 및 수신 직전 원본 대조를 적용한다. 워커는 같은 스냅샷 바이트와 해시를 다시 검사한다.
-- 배정·입력·정책·실행 봉투는 `.code-agent/work/<ID>/review-worker/<UUID>/`에 보관한다. 회차의 reviewers[].worker가 현재 수신 슬롯이다. STATE_SCHEMA는 30이다. 기준·TC·자료는 각각 256개, command와 summary는 각각 8192자까지다. 워커가 `promptBytes`를 반환하면 지침과 출력 스키마를 포함한 입력 크기가 호스트 한도를 넘는 경우 배정 전에 중단한다.
+- 배정·입력·정책·실행 봉투는 `.code-agent/work/<ID>/review-worker/<UUID>/`에 보관한다. 회차의 reviewers[].worker가 현재 수신 슬롯이다. STATE_SCHEMA는 31이다. 기준·TC·자료는 각각 256개, command와 summary는 각각 8192자까지다. 워커가 `promptBytes`를 반환하면 지침과 출력 스키마를 포함한 입력 크기가 호스트 한도를 넘는 경우 배정 전에 중단한다.
 - 요청에는 작업 ID·대상·요구 개정·실행 회차·리뷰 회차·시각·트리/계획/매니페스트/기준 커밋을 묶는다. master 연결이 있으면 mission/task/attempt와 숫자 planVersion을 보존하고 불완전한 연결은 거부한다.
 - sessionId의 dispatch: 접두사는 호출자가 발급한 배정이다. 실제 호스트의 sessionId·turnId는 worker.execution에 별도로 저장한다. native 완료 hook으로 외부 배정을 완료할 수 없다.
 - prepare-execution-acceptance는 봉투 v2, 평가서, 원문 인용, 검증 자료, 파생 result와 현재 역할 지침·입력의 promptHash/outputHash를 재검사한다. 영수증 resultHash는 result만이 아닌 실행 봉투 전체의 해시다.

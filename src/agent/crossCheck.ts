@@ -1,5 +1,6 @@
 import { localClock as clock } from "../core/text";
 import { runCrossProcess } from "./crossProcess";
+import { masterRun } from "./master/runGuard";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "fs";
 import { hostname, tmpdir } from "os";
 import { join, posix } from "path";
@@ -439,6 +440,7 @@ export function crossReview(root: string, by: string | undefined): string {
   // 시작 기록 — 다시 읽은 회차에서 고아를 정리하고 지점을 판정한 뒤 시도를 남긴다
   const start = mutateReview<ReviewStart>(root, id, target, (current) => {
     const { log, last } = opened(current);
+    const masterRunId = masterRun(root)?.runId;
     const stored = crossAttemptsOf(last, planned).map((attempt) => ({ ...attempt }));
     const pinned = pointHost(stored);
     if (pinned && pinned !== host) {
@@ -473,13 +475,13 @@ export function crossReview(root: string, by: string | undefined): string {
       const refusal = new RetryRefused(preflight, guidance("host-sandbox-denied", { host, detail: preflight.detail }));
       // 같은 사전 거부가 마지막 시도면 다시 쌓지 않는다(멱등) — 지점 시도에 세지 않는 거부라 되풀이해도 기록이 끝없이 늘지 않게
       if (repeatedPreflight(attempts, preflight.detail)) return closed.length ? { log, value: { refusal } } : { value: { refusal } };
-      attempts.push({ n: attempts.length + 1, host, ...(caller ? { caller } : {}), mode: "preflight", startedAt: at, endedAt: at,
+      attempts.push({ n: attempts.length + 1, host, masterRunId, ...(caller ? { caller } : {}), mode: "preflight", startedAt: at, endedAt: at,
         class: "host-sandbox-denied", kind: "preflight", detail: preflight.detail });
       last.crossAttempts = attempts;
       return { log, value: { refusal } };
     }
     const mode = decision.action === "correct" ? "correct" as const : "review" as const;
-    const attempt: CrossAttempt = { n: attempts.length + 1, host, ...(caller ? { caller } : {}), mode, startedAt: at, pid: process.pid, machine: hostname() };
+    const attempt: CrossAttempt = { n: attempts.length + 1, host, masterRunId, ...(caller ? { caller } : {}), mode, startedAt: at, pid: process.pid, machine: hostname() };
     const lastInvalid = [...attempts].reverse().find((item) => item.class === "cross-result-invalid");
     attempts.push(attempt);
     last.crossAttempts = attempts;
