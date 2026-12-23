@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
 import { next, requireValidatable } from "../agent/commands";
-import { repo } from "./stageFixture";
+import { ORDER, repo } from "./stageFixture";
 import { loadWork } from "../agent/work";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { openRound, reviewDocFile, reviewProblems } from "../agent/review";
 import { loadEvidence, saveEvidence, renderValidationDoc, validationDocFile } from "../agent/evidence";
 import { runReviewWorker, settleReviewWorker } from "../agent/reviewWorker";
@@ -33,6 +33,32 @@ test("저장된 수신 결과로 문서를 복원하고 변조된 문서는 게�
   assert.deepEqual(reviewProblems(loadWork(repo)!), []);
   assert.throws(() => settleReviewWorker(repo, "cancel", worker.dispatchId), /실행 중인/);
 });
+test("지적의 코드 두 곳과 실행 한 건은 같은 영수증으로 리뷰 문서를 복원해도 유지된다", { skip }, async () => {
+  await setup("multiple");
+  runReviewWorker(repo);
+  const worker = current().reviewers![0].worker!;
+  const finding = worker.references!.findings[0];
+  assert.deepEqual(finding.criterionIds, ["AC-R1-1"]);
+  assert.equal(finding.reviewId, "F1");
+  assert.deepEqual(finding.locations, [
+    { artifactId: "code-1", path: ORDER + "/domain/Order.java", startLine: 1, endLine: 1 },
+    { artifactId: "code-2", path: ORDER + "/repository/OrderRepository.java", startLine: 1, endLine: 1 },
+    { artifactId: "verification", path: ".code-agent/work/ORD-1/order.verify.json", checkId: "TC-1" },
+  ]);
+  const path = join(repo, reviewDocFile("ORD-1"));
+  const original = readFileSync(path, "utf8");
+  assert.match(original, /\| F1 \|.+계획 안.+열림/);
+  writeFileSync(path, original.replace("누락된 조건", "변경된 내용"));
+  assert.notEqual(readFileSync(path, "utf8"), original);
+  settleReviewWorker(repo, "recover", worker.dispatchId);
+  assert.equal(readFileSync(path, "utf8"), original);
+  const runs = current().reviewers!;
+  assert.equal(runs.length, 1);
+  assert.deepEqual(runs[0].worker!.delivery.receipt, worker.delivery.receipt);
+  assert.deepEqual(runs[0].worker!.references, worker.references);
+  assert.throws(() => next(repo), /열린 지적/);
+});
+
 test("통합 실행 추가는 리뷰를 보존하고 check/test 변경은 새 회차를 요구한다", { skip }, async () => {
   await setup(); runReviewWorker(repo);
   const evidence = loadEvidence(repo, "ORD-1", "order")!;

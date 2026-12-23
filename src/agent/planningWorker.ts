@@ -55,13 +55,28 @@ function configFor(root: string, owner: "agent-planning" | "agent-review" = "age
   }
   return config;
 }
+const taskReasons = {
+  "duplicate-owner": "파일 소유 중복", "dependency-order": "선행 작업 순서 역전",
+  "stage-order": "단계 순서 역전", "task-coverage": "작업별 요구와 파일·수락 기준 연결 누락",
+};
+const TaskIssue = z.object({ kind: z.enum(["duplicate-owner", "dependency-order", "stage-order", "task-coverage"]),
+  taskId: z.string().max(32).regex(/^T[1-9]\d*$/) });
+
 function call(config: PlanningWorkerConfig, command: string, paths: string[], cwd: string): Record<string, any> {
   const result = runCrossProcess(process.execPath, [config.cli, command, ...paths], cwd, process.env,
     command === "execute" ? config.host.timeoutMs + 45000 : 30000);
   if (result.error || result.status !== 0 || Buffer.byteLength(result.stdout) > 8 * 1024 * 1024) {
     let code = result.error?.code ?? "worker-failed";
-    try { code = String(JSON.parse(result.stdout).code ?? code); } catch { /* 원문은 오류에 싣지 않는다. */ }
-    throw new Error("외부 계획 실행 실패: " + code.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 100));
+    let detail = "";
+    try {
+      const error = JSON.parse(result.stdout);
+      if (typeof error.code === "string") code = error.code;
+      const issue = TaskIssue.safeParse(error.taskIssue);
+      if (issue.success && code === (issue.data.kind === "task-coverage" ? "planning-coverage-missing" : "planning-reference-invalid")) {
+        detail = " · " + issue.data.taskId + " " + taskReasons[issue.data.kind];
+      }
+    } catch { /* 원문은 오류에 싣지 않는다. */ }
+    throw new Error("외부 계획 실행 실패: " + code.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 100) + detail);
   }
   const value = JSON.parse(result.stdout);
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("계획 워커 응답 형식이 잘못됐습니다.");

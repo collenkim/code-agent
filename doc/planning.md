@@ -6,6 +6,8 @@ Claude와 Codex 모두 아래 계약을 사용한다. Claude는 `planning-event`
 
 analysis·design·plan은 선택적으로 `planning worker <ID>`로 외부 agent-planning을, critic은 agent-review를 실행할 수 있다. 배정·고정 입력·기존 게이트·수신 저장·질문·중단 복구는 [외부 계획 워커](planning-worker.md)를 따른다. critic의 차단·권고 지적을 보존하며 기본 advance의 담당과 승인 절차는 기존 경로를 사용한다.
 
+외부 계획이 발행 전 거부되면 [작업 ID별 사유](planning-worker.md#입력수신문서-반영)를 확인한다. 파일의 소유 중복, 의존·단계 순서, 해당 작업에 빠진 요구 연결을 고친 뒤 다시 배정한다. 공백뿐인 선행 문서에는 자료 보완 질문이 돌아온다.
+
 ## 역할과 게이트
 
 `planning advance`·`--chain`은 [LangGraph 계획 그래프](langgraph.md#실행-계층)를 실행한다. 아래는 배정·결과·게이트와 명령 출력의 계약이다.
